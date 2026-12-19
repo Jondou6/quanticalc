@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Qt's system libraries
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - run: pip install -e ".[test]"
+      - run: pytest -q
+
+  web:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: pyodide-0.29.5
+      - run: python tools/build_web.py dist/web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quanticalc-web
+          path: dist/web
+
+  desktop:
+    needs: test
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - run: pip install -e ".[qt]" pyinstaller
+      - name: Smoke test the window
+        run: python -c "import sys; sys.path.insert(0, 'apps/desktop'); from PySide6.QtWidgets import QApplication; a = QApplication([]); import quanticalc_app as q; w = q.Window(); print(w.windowTitle(), w.calc.tabs.count())"
+      - name: Package
+        run: pyinstaller --noconfirm --windowed --name QuantiCalc apps/desktop/quanticalc_app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quanticalc-desktop-${{ runner.os }}
+          path: dist/QuantiCalc*

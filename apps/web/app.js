@@ -1,0 +1,280 @@
+// QuantiCalc on the web (and inside the iPhone, iPad and Android apps).
+// The calculators are QuantiSheet's own Python - the shared quanticalc
+// package - run in this browser by Pyodide: the desktop's Calculators
+// dialog, headless (quanticalc/ui/webcalc.py), so every number and every
+// word matches QuantiSheet. This page only draws the card home and the
+// open calculator's rows, and sends each change back. Nothing is uploaded.
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const BASE = new URL(".", document.baseURI);
+  let py = null, busy = Promise.resolve(), state = null;
+
+  function say(t) { $("say").textContent = t; }
+  function fail(e) {
+    const m = String((e && e.message) || e).split("\n").filter(Boolean);
+    // a Python error: its last line is the message a person can act on
+    $("err").textContent = m[m.length - 1] || "Something went wrong.";
+    $("err").hidden = false;
+  }
+
+  // the forms' answers are QuantiSheet's own little HTML (bold, tables,
+  // line breaks); anything else is dropped
+  const OK = new Set(["B", "I", "BR", "SMALL", "SPAN", "TABLE", "TBODY", "TR",
+    "TD", "TH", "SUP", "SUB", "U", "P", "DIV", "UL", "LI", "FONT"]);
+  function safeHtml(html) {
+    const doc = new DOMParser().parseFromString("<div>" + (html || "") + "</div>", "text/html");
+    const walk = (n) => {
+      for (const c of [...n.childNodes]) {
+        if (c.nodeType === 1) {
+          if (!OK.has(c.tagName)) { c.replaceWith(...c.childNodes); walk(n); return; }
+          for (const a of [...c.attributes]) {
+            const keep = a.name === "align" || a.name === "colspan" ||
+              (a.name === "style" && !/url|expression|@import/i.test(a.value));
+            if (!keep) c.removeAttribute(a.name);
+          }
+          walk(c);
+        } else if (c.nodeType !== 3) c.remove();
+      }
+    };
+    walk(doc.body.firstChild);
+    return doc.body.firstChild.innerHTML;
+  }
+
+  async function start() {
+    say("Loading the calculators…");
+    const s = document.createElement("script");
+    s.src = new URL("pyodide/pyodide.js", BASE).href;
+    await new Promise((ok, no) => { s.onload = ok; s.onerror = () => no(new Error("Couldn't load the calculators - check your connection and reload.")); document.head.appendChild(s); });
+    py = await window.loadPyodide({ indexURL: new URL("pyodide/", BASE).href });
+    const zip = await (await fetch(new URL("py/quanticalc.zip?v=" + VERSION, BASE).href)).arrayBuffer();
+    py.FS.mkdirTree("/qc");
+    py.unpackArchive(zip, "zip", { extractDir: "/qc" });
+    py.runPython([
+      "import sys, json",
+      "sys.path.insert(0, '/qc')",
+      "from quanticalc.ui import webcalc",
+      "from quanticalc.engine import calcunits",
+      "def qc_call(name, args):",
+      "    return json.dumps(getattr(webcalc, name)(**json.loads(args)), default=str)",
+    ].join("\n"));
+    let units = null;
+    try { units = localStorage.getItem("qcUnits"); } catch (e) { /* private mode */ }
+    draw(await call("open", { units: units || null }));
+    $("loading").hidden = true;
+  }
+
+  function call(name, args) {
+    const run = busy.then(() => {
+      $("err").hidden = true;
+      const out = py.globals.get("qc_call")(name, JSON.stringify(args || {}));
+      return JSON.parse(out);
+    });
+    busy = run.catch(() => null);
+    return run.catch((e) => { fail(e); return state; });
+  }
+
+  // ---- drawing
+  function draw(st) {
+    if (!st) return;
+    state = st;
+    document.querySelectorAll(".units button").forEach((b) =>
+      b.classList.toggle("on", b.dataset.u === st.units));
+    const home = st.page === "home";
+    $("home").hidden = !home;
+    $("calc").hidden = home;
+    $("back").hidden = home;
+    if (home) drawHome(st); else drawCalc(st);
+  }
+
+  function drawHome(st) {
+    const box = $("cards");
+    if (box.dataset.n !== String(st.cards.length)) {
+      box.innerHTML = "";
+      for (const c of st.cards) {
+        if (c.tab === null && !c.tabs.length) continue;      // More: desktop only for now
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "card"; b.dataset.key = c.key;
+        b.dataset.hay = [c.title, c.subtitle, c.words, (c.tabs || []).map((t) => st.tabs[t] || "").join(" ")].join(" ").toLowerCase();
+        const ic = document.createElement("span"); ic.className = "ic"; ic.innerHTML = c.svg;
+        const t = document.createElement("span");
+        const bt = document.createElement("b"); bt.textContent = c.title;
+        const sm = document.createElement("small"); sm.textContent = c.subtitle;
+        t.append(bt, sm); b.append(ic, t);
+        b.addEventListener("click", () => openTab(c.tab));
+        box.appendChild(b);
+      }
+      box.dataset.n = String(st.cards.length);
+    }
+    filter();
+  }
+
+  function filter() {
+    const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
+    document.querySelectorAll("#cards .card").forEach((b) => {
+      b.hidden = !words.every((w) => b.dataset.hay.includes(w));
+    });
+  }
+
+  function drawCalc(st) {
+    const chips = $("chips");
+    chips.innerHTML = "";
+    for (const ch of st.chips || []) {
+      const i = typeof ch === "object" ? ch.tab : ch;
+      const label = typeof ch === "object" ? ch.title : st.tabs[ch];
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label;
+      if (i === st.tab) b.className = "on";
+      b.addEventListener("click", () => openTab(i));
+      chips.appendChild(b);
+    }
+    $("result").innerHTML = safeHtml(st.result);
+    drawRows($("rows"), st.rows);
+    document.title = st.tabs[st.tab] + " - QuantiCalc";
+  }
+
+  const set = (id, value) => call("set", { id, value }).then(draw);
+
+  function field(r) {
+    if (r.kind === "choice" || r.kind === "list") {
+      const s = document.createElement("select");
+      (r.options || []).forEach((o, i) => { const op = document.createElement("option"); op.value = String(i); op.textContent = o; s.appendChild(op); });
+      s.value = String(r.value);
+      s.addEventListener("change", () => set(r.id, Number(s.value)));
+      return s;
+    }
+    if (r.kind === "combo") {
+      const inp = document.createElement("input");
+      const dl = document.createElement("datalist");
+      dl.id = "dl" + r.id;
+      (r.options || []).forEach((o) => { const op = document.createElement("option"); op.value = o; dl.appendChild(op); });
+      inp.setAttribute("list", dl.id); inp.value = r.text != null ? r.text : (r.options || [])[r.value] || "";
+      inp.addEventListener("change", () => set(r.id, inp.value));
+      const w = document.createElement("div"); w.append(inp, dl); return w;
+    }
+    if (r.kind === "number") {
+      const w = document.createElement("div"); w.className = "num";
+      const inp = document.createElement("input");
+      inp.type = "number"; inp.inputMode = "decimal"; inp.value = String(r.value);
+      if (r.min != null) inp.min = String(r.min);
+      if (r.max != null) inp.max = String(r.max);
+      inp.step = r.decimals ? String(Math.pow(10, -r.decimals)) : "1";
+      inp.addEventListener("input", () => { clearTimeout(inp._t); inp._t = setTimeout(() => set(r.id, inp.value === "" ? 0 : Number(inp.value)), 250); });
+      w.appendChild(inp);
+      if (r.suffix && r.suffix.trim()) { const sp = document.createElement("span"); sp.textContent = r.suffix.trim(); w.appendChild(sp); }
+      return w;
+    }
+    if (r.kind === "textarea") {
+      const t = document.createElement("textarea");
+      t.value = r.value || ""; t.placeholder = r.placeholder || "";
+      t.addEventListener("input", () => { clearTimeout(t._t); t._t = setTimeout(() => set(r.id, t.value), 400); });
+      return t;
+    }
+    if (r.kind === "check") {
+      const c = document.createElement("input");
+      c.type = "checkbox"; c.checked = !!r.value;
+      c.addEventListener("change", () => set(r.id, c.checked));
+      return c;
+    }
+    if (r.kind === "button") {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = (r.text || r.label || "").replace(/&/g, "");
+      b.addEventListener("click", () => set(r.id, null));
+      return b;
+    }
+    if (r.kind === "date" || r.kind === "time") {
+      const inp = document.createElement("input");
+      inp.type = r.kind; inp.value = r.value || "";
+      inp.addEventListener("change", () => set(r.id, inp.value));
+      return inp;
+    }
+    // text, and anything new: a plain box
+    const inp = document.createElement("input");
+    inp.value = r.value != null ? r.value : ""; inp.placeholder = r.placeholder || "";
+    inp.addEventListener("input", () => { clearTimeout(inp._t); inp._t = setTimeout(() => set(r.id, inp.value), 350); });
+    return inp;
+  }
+
+  function drawRows(box, rows) {
+    // keep the box being typed in, so a redraw never takes the cursor away
+    const act = document.activeElement;
+    const keep = act && act.dataset && act.dataset.id;
+    box.innerHTML = "";
+    const full = (el) => { el.classList.add("full"); box.appendChild(el); };
+    for (const r of rows) {
+      if (r.kind === "label" || r.kind === "note") {
+        const d = document.createElement("div");
+        d.className = "note";
+        d.innerHTML = safeHtml((r.label ? r.label.replace(/:\s*$/, "") + ": " : "") + (r.text || ""));
+        full(d); continue;
+      }
+      if (r.kind === "group") {
+        const d = document.createElement("div"); d.className = "grp"; d.textContent = r.label || ""; full(d); continue;
+      }
+      if (r.kind === "tabs") {
+        const d = document.createElement("div"); d.className = "tabs";
+        (r.options || []).forEach((o, i) => {
+          const b = document.createElement("button"); b.type = "button"; b.textContent = o;
+          if (i === r.value) b.className = "on";
+          b.addEventListener("click", () => set(r.id, i)); d.appendChild(b);
+        });
+        full(d); continue;
+      }
+      if (r.kind === "table") {
+        const t = document.createElement("table");
+        if (r.heads && r.heads.length) {
+          const tr = document.createElement("tr");
+          r.heads.forEach((h) => { const th = document.createElement("th"); th.textContent = h; tr.appendChild(th); });
+          t.appendChild(tr);
+        }
+        (r.rows || []).forEach((cells) => {
+          const tr = document.createElement("tr");
+          cells.forEach((c) => { const td = document.createElement("td"); td.textContent = c.text != null ? c.text : c; tr.appendChild(td); });
+          t.appendChild(tr);
+        });
+        full(t); continue;
+      }
+      const f = field(r);
+      const input = f.matches("input,select,textarea") ? f : f.querySelector("input,select,textarea");
+      if (input) { input.dataset.id = String(r.id); input.disabled = r.enabled === false; input.id = "f" + r.id; }
+      if (r.tip) f.title = r.tip;
+      if (r.kind === "button" || !r.label) { full(f); continue; }
+      const l = document.createElement("label");
+      l.textContent = r.label.replace(/:\s*$/, "").replace(/&(?!&)/g, "");
+      if (input) l.htmlFor = input.id;
+      box.append(l, f);
+    }
+    if (keep) {
+      const again = box.querySelector('[data-id="' + keep + '"]');
+      if (again) {
+        again.focus();
+        try { const n = again.value.length; if (again.setSelectionRange && again.type !== "number") again.setSelectionRange(n, n); } catch (e) { /* not a text box */ }
+      }
+    }
+  }
+
+  function openTab(i) {
+    if (i === null || i === undefined) return;
+    call("tab", { i }).then((st) => { draw(st); window.scrollTo(0, 0); });
+  }
+
+  // ---- the bar, search and Copy Results
+  $("back").addEventListener("click", () => call("home").then(draw));
+  $("search").addEventListener("input", filter);
+  document.querySelectorAll(".units button").forEach((b) => b.addEventListener("click", () => {
+    try { localStorage.setItem("qcUnits", b.dataset.u); } catch (e) { /* private mode */ }
+    call("units", { u: b.dataset.u }).then(draw);
+  }));
+  $("copy").addEventListener("click", async () => {
+    const t = (state && state.text) || "";
+    try { await navigator.clipboard.writeText(t); $("copy").textContent = "Copied"; }
+    catch (e) { $("copy").textContent = "Couldn't copy"; }
+    setTimeout(() => { $("copy").textContent = "Copy Results"; }, 1400);
+  });
+
+  const VERSION = document.querySelector('script[src^="app.js"]').src.split("v=")[1] || "";
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js").catch(() => null);
+  }
+  start().catch((e) => { $("loading").hidden = true; fail(e); });
+})();
