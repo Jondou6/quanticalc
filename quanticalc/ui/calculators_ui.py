@@ -2005,6 +2005,14 @@ class CalculatorDialog(QDialog):
                        for i in range(self.tabs.count())]
         from ..engine import calchome
         self.cards = calchome.cards(self.titles)
+        from . import host as _h
+        if not _h.current.has_drawings:
+            # QuantiCalc: Sheathing and Traced Grades need a PDF, so More is
+            # the Date and Time Calculators alone - say so on the card
+            for c in self.cards:
+                if c["key"] == "more":
+                    c["subtitle"] = "Date and time"
+                    c["title"] = "Date & Time"
         for i in range(self.tabs.count()):
             self._answer_first(self._tab_at(i))
         self._top_bar(v, cu)
