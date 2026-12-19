@@ -198,7 +198,9 @@ jobs:
 
   ios:
     needs: test
-    runs-on: macos-latest
+    # Xcode 27 / the iOS 27 SDK (App Store Connect requires it from April 2027;
+    # macos-latest still defaults to Xcode 26)
+    runs-on: xcode-27
     defaults:
       run:
         working-directory: apps/mobile
@@ -217,6 +219,12 @@ jobs:
           path: .cache
           key: pyodide-0.29.5
       - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
+      - name: Xcode 27 and the iOS 27 SDK
+        run: |
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $SDK"
+          [ "${SDK%%.*}" -ge 27 ] || { echo "::error::iOS SDK $SDK is older than 27"; exit 1; }
       - run: npm ci
       - run: python3 ../../tools/build_web.py www
       - run: npx cap sync ios
