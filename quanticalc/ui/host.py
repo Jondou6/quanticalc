@@ -34,6 +34,8 @@ class Host:
     """The standalone defaults. A host app subclasses this and overrides
     what it has."""
     name = "QuantiCalc"
+    # opens drawings (the More menu's PDF calculators are offered)
+    has_drawings = False
 
     def tokens(self):
         """The colour tokens to paint with (dark or light)."""

@@ -45,10 +45,11 @@ def main(argv=None):
     app.setOrganizationName("Allstate Services LLC")
     app.setApplicationName("QuantiCalc")
     app.setApplicationVersion(__version__)
-    try:
-        app.setWindowIcon(QIcon(":/quanticalc.png"))
-    except Exception:                                     # noqa: BLE001
-        pass
+    import os
+    import quanticalc.ui
+    icon = os.path.join(os.path.dirname(quanticalc.ui.__file__), "icon.png")
+    if os.path.isfile(icon):
+        app.setWindowIcon(QIcon(icon))
     store = QSettings()
     calcunits.use_store(lambda k: store.value(k), store.setValue)
     host.install(host.Host())

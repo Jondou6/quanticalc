@@ -84,7 +84,8 @@
     $("home").hidden = !home;
     $("calc").hidden = home;
     $("back").hidden = home;
-    if (home) drawHome(st); else drawCalc(st);
+    $("units").hidden = st.page === "more";
+    if (home) drawHome(st); else if (st.page === "more") drawMore(st); else drawCalc(st);
   }
 
   function drawHome(st) {
@@ -92,7 +93,6 @@
     if (box.dataset.n !== String(st.cards.length)) {
       box.innerHTML = "";
       for (const c of st.cards) {
-        if (c.tab === null && !c.tabs.length) continue;      // More: desktop only for now
         const b = document.createElement("button");
         b.type = "button"; b.className = "card"; b.dataset.key = c.key;
         b.dataset.hay = [c.title, c.subtitle, c.words, (c.tabs || []).map((t) => st.tabs[t] || "").join(" ")].join(" ").toLowerCase();
@@ -101,7 +101,7 @@
         const bt = document.createElement("b"); bt.textContent = c.title;
         const sm = document.createElement("small"); sm.textContent = c.subtitle;
         t.append(bt, sm); b.append(ic, t);
-        b.addEventListener("click", () => openTab(c.tab));
+        b.addEventListener("click", () => c.key === "more" ? openMore() : openTab(c.tab));
         box.appendChild(b);
       }
       box.dataset.n = String(st.cards.length);
@@ -133,7 +133,22 @@
     document.title = st.tabs[st.tab] + " - QuantiCalc";
   }
 
-  const set = (id, value) => call("set", { id, value }).then(draw);
+  // the Date and Time Calculators (the More card) answer through more_set
+  function drawMore(st) {
+    $("chips").innerHTML = "";
+    const h = document.createElement("h2");
+    h.className = "ttl"; h.textContent = st.title;
+    $("chips").appendChild(h);
+    $("result").innerHTML = safeHtml(st.result);
+    drawRows($("rows"), st.rows);
+    document.title = st.title + " - QuantiCalc";
+  }
+
+  function openMore() {
+    call("more_open", { name: "datecalc" }).then((st) => { draw(st); window.scrollTo(0, 0); });
+  }
+
+  const set = (id, value) => call(state && state.page === "more" ? "more_set" : "set", { id, value }).then(draw);
 
   function field(r) {
     if (r.kind === "choice" || r.kind === "list") {
@@ -171,10 +186,13 @@
       return t;
     }
     if (r.kind === "check") {
+      const l = document.createElement("label");
+      l.className = "chk";
       const c = document.createElement("input");
       c.type = "checkbox"; c.checked = !!r.value;
       c.addEventListener("change", () => set(r.id, c.checked));
-      return c;
+      l.append(c, document.createTextNode(" " + (r.text || "").replace(/&(?!&)/g, "")));
+      return l;
     }
     if (r.kind === "button") {
       const b = document.createElement("button");

@@ -50,3 +50,5 @@ h1{margin:4px 0 2px;font-size:26px}
 .foot{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 .foot a{color:var(--acc-text)}
 @media (max-width:520px){.rows{grid-template-columns:1fr}.rows label{margin-top:4px}}
+.rows label.chk{color:var(--text);display:flex;align-items:center;gap:8px}
+.chips .ttl{margin:0 0 4px;font-size:20px}

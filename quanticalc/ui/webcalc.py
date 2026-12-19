@@ -102,3 +102,50 @@ def set(id, value=None):  # noqa: A001,A002 - the page's words
         raise ValueError("That field isn't on the form any more.")
     webqt.set_value(w, value)
     return state()
+
+
+# ---- More: the Date and Time Calculators (Dec 19) ----------------------------
+# The More card's calculators that need no drawing, run the same way: the
+# desktop's own dialog, headless. Only Date and Time for now; Wood Sheathing
+# and Traced Grades need a PDF and stay in QuantiSheet.
+_MORE = {"dlg": None, "reg": {}}
+MORE = {"datecalc": "Date and Time Calculators"}
+
+
+def more_state():
+    d = _MORE["dlg"]
+    if d is None:
+        raise ValueError("Open a calculator first.")
+    from . import webqt
+    page = d.pages[d.tabs.currentIndex()]
+    rows, reg = webqt.form(d)
+    keep = [r for r in rows if r.get("id") != page.out._qid and not (
+        r.get("kind") == "button" and r.get("text") in ("Close",
+                                                        "Copy Results"))]
+    _MORE["reg"] = reg
+    try:
+        text = page.text()
+    except (ValueError, AttributeError, KeyError, ZeroDivisionError):
+        text = ""
+    return {"page": "more", "title": MORE["datecalc"], "rows": keep,
+            "result": page.out.text(), "text": text,
+            "units": _CALC["dlg"].units if _CALC["dlg"] is not None else None}
+
+
+def more_open(name="datecalc"):
+    if name not in MORE:
+        raise ValueError("That calculator isn't here yet.")
+    from . import webqt
+    webqt.install()
+    from . import datecalc_ui
+    _MORE["dlg"] = datecalc_ui.DateCalcDialog(None)
+    return more_state()
+
+
+def more_set(id, value=None):  # noqa: A002 - the page's word
+    from . import webqt
+    w = _MORE["reg"].get(int(id))
+    if w is None:
+        raise ValueError("That field isn't on the form any more.")
+    webqt.set_value(w, value)
+    return more_state()

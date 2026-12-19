@@ -2191,7 +2191,10 @@ class CalculatorDialog(QDialog):
         from PySide6.QtWidgets import QMenu
         m = QMenu(self)
         self.more_actions = {}
+        from . import host
         for text, fn, needs_pdf in self.MORE:
+            if needs_pdf and not host.current.has_drawings:
+                continue                   # QuantiCalc: no PDFs to open
             a = m.addAction(text)
             ok = win is not None and hasattr(win, fn) and \
                 (self.doc is not None or not needs_pdf)

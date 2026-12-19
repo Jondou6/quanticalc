@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quanticalc"
-version = "0.1.0"
+version = "0.2.0"
 description = "QuantiSheet's construction calculators: one shared engine for QuantiSheet and QuantiCalc"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -15,6 +15,9 @@ dependencies = []
 [project.optional-dependencies]
 qt = ["PySide6>=6.6"]
 test = ["pytest>=8", "pytest-qt>=4.4", "PySide6>=6.6"]
+
+[tool.setuptools.package-data]
+"quanticalc.ui" = ["icon.png"]
 
 [tool.setuptools.packages.find]
 include = ["quanticalc*"]
