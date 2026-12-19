@@ -1,5 +1,11 @@
 name: CI
 
+# Every push: tests, the web build, desktop packages for Windows, Mac and
+# Linux, the Android app and the iOS app. Signing uses the repository's
+# secrets (README, "Signing"): each signing
+# step runs only when its secrets are set, otherwise the build stays unsigned.
+# A v* tag also publishes the GitHub release and uploads iOS to TestFlight.
+
 on:
   push:
     branches: [main]
@@ -57,6 +63,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       QT_QPA_PLATFORM: offscreen
+      MAC_SIGN: ${{ secrets.MACOS_CERT_P12_BASE64 != '' && secrets.ASC_KEY_P8_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -67,8 +74,56 @@ jobs:
       - run: pip install -e ".[qt]" pyinstaller pillow
       - name: Smoke test the window
         run: python -c "import sys; sys.path.insert(0, 'apps/desktop'); from PySide6.QtWidgets import QApplication; a = QApplication([]); import quanticalc_app as q; w = q.Window(); print(w.windowTitle(), w.calc.tabs.count())"
+
+      - name: Mac - the Developer ID certificate in a temporary keychain
+        if: runner.os == 'macOS' && env.MAC_SIGN == 'true'
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          KC="$RUNNER_TEMP/sign.keychain-db"; KCP="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KCP" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCP" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCP" "$KC" >/dev/null
+          security list-keychain -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          ID=$(security find-identity -v -p codesigning "$KC" | grep -o '"Developer ID Application:[^"]*"' | head -1 | tr -d '"')
+          echo "MAC_IDENTITY=$ID" >> "$GITHUB_ENV"
+
       - name: Package
-        run: pyinstaller --noconfirm --windowed --name QuantiCalc --icon ${{ matrix.icon }} --collect-data quanticalc apps/desktop/quanticalc_app.py
+        shell: bash
+        run: |
+          ARGS=(--noconfirm --windowed --name QuantiCalc --icon "${{ matrix.icon }}" --collect-data quanticalc)
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            ARGS+=(--osx-bundle-identifier com.quantisheet.QuantiCalc)
+            if [ -n "${MAC_IDENTITY:-}" ]; then
+              ARGS+=(--codesign-identity "$MAC_IDENTITY" --osx-entitlements-file apps/desktop/entitlements.plist)
+            fi
+          fi
+          pyinstaller "${ARGS[@]}" apps/desktop/quanticalc_app.py
+
+      - name: Mac - sign the app, notarize and staple
+        if: runner.os == 'macOS' && env.MAC_SIGN == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          APP=dist/QuantiCalc.app
+          codesign --force --deep --options runtime --timestamp \
+            --entitlements apps/desktop/entitlements.plist --sign "$MAC_IDENTITY" "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          echo "$ASC_KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --key "$RUNNER_TEMP/AuthKey.p8" \
+            --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m
+          xcrun stapler staple "$APP"
+          spctl --assess --type execute --verbose "$APP"
+          rm "$RUNNER_TEMP/AuthKey.p8"
+
       - name: Zip
         shell: bash
         run: |
@@ -87,6 +142,9 @@ jobs:
     defaults:
       run:
         working-directory: apps/mobile
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      QC_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -103,18 +161,39 @@ jobs:
         with:
           path: .cache
           key: pyodide-0.29.5
+      - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
       - run: npm ci
       - run: python3 ../../tools/build_web.py www
       - run: npx cap sync android
-      - name: Build (debug APK, unsigned release bundle)
+      - name: The Play upload key
+        if: env.HAS_KEY == 'true'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KS" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Build (debug APK; release APK and bundle, signed when the key is set)
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon assembleDebug bundleRelease
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleDebug assembleRelease bundleRelease
+      - name: Name the outputs
+        working-directory: apps/mobile/android/app/build/outputs
+        run: |
+          mkdir -p ../../../../out
+          cp apk/debug/app-debug.apk ../../../../out/QuantiCalc-Android-debug.apk
+          if [ "$HAS_KEY" = "true" ]; then
+            cp apk/release/app-release.apk ../../../../out/QuantiCalc-Android.apk
+            cp bundle/release/app-release.aab ../../../../out/QuantiCalc-Android-Play.aab
+            "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs ../../../../out/QuantiCalc-Android.apk | head -3
+          fi
+          rm -f "$RUNNER_TEMP/upload.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: quanticalc-android
-          path: |
-            apps/mobile/android/app/build/outputs/apk/debug/*.apk
-            apps/mobile/android/app/build/outputs/bundle/release/*.aab
+          path: apps/mobile/out/*
 
   ios:
     needs: test
@@ -122,6 +201,8 @@ jobs:
     defaults:
       run:
         working-directory: apps/mobile
+    env:
+      IOS_SIGN: ${{ secrets.IOS_DIST_CERT_P12_BASE64 != '' && secrets.IOS_PROFILE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -134,21 +215,79 @@ jobs:
         with:
           path: .cache
           key: pyodide-0.29.5
+      - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
       - run: npm ci
       - run: python3 ../../tools/build_web.py www
       - run: npx cap sync ios
+
       - name: Build for the simulator (unsigned)
+        if: env.IOS_SIGN != 'true'
         working-directory: apps/mobile/ios/App
         run: xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-      - run: cd ios/App/build/Build/Products/Release-iphonesimulator && zip -qr ../../../../../../QuantiCalc-iOS-Simulator.zip App.app
+      - if: env.IOS_SIGN != 'true'
+        run: cd ios/App/build/Build/Products/Release-iphonesimulator && zip -qr ../../../../../../QuantiCalc-iOS-Simulator.zip App.app
+
+      - name: The Apple Distribution certificate and the App Store profile
+        if: env.IOS_SIGN == 'true'
+        env:
+          P12: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: |
+          KC="$RUNNER_TEMP/sign.keychain-db"; KCP="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$KCP" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCP" "$KC"
+          security import "$RUNNER_TEMP/dist.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCP" "$KC" >/dev/null
+          security list-keychain -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/dist.p12"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$PROFILE" | base64 --decode > "$RUNNER_TEMP/qc.mobileprovision"
+          UUID=$(security cms -D -i "$RUNNER_TEMP/qc.mobileprovision" | plutil -extract UUID raw -)
+          cp "$RUNNER_TEMP/qc.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "profile $UUID"
+
+      - name: Archive and export the App Store build
+        if: env.IOS_SIGN == 'true'
+        working-directory: apps/mobile/ios/App
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QuantiCalc.xcarchive" \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="QuantiCalc App Store" \
+            MARKETING_VERSION="$QC_VERSION_NAME" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            archive
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/QuantiCalc.xcarchive" \
+            -exportOptionsPlist ../ExportOptions.plist -exportPath "$RUNNER_TEMP/export"
+          cp "$RUNNER_TEMP"/export/*.ipa ../../QuantiCalc-iOS.ipa
+
+      - name: Upload to TestFlight (tags only)
+        if: env.IOS_SIGN == 'true' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          echo "$ASC_KEY_P8" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          xcrun altool --upload-app -f QuantiCalc-iOS.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          rm "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: quanticalc-ios-simulator
-          path: apps/mobile/QuantiCalc-iOS-Simulator.zip
+          name: quanticalc-ios
+          path: |
+            apps/mobile/QuantiCalc-iOS.ipa
+            apps/mobile/QuantiCalc-iOS-Simulator.zip
+          if-no-files-found: ignore
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [web, desktop, android]
+    needs: [web, desktop, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -161,12 +300,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: quanticalc-android
-          path: out/android
-      - run: ls -R out
+          path: out
+      - run: ls -la out
+      # the Play bundle goes to the Play Console, not the release page; the
+      # iOS build goes to TestFlight
       - uses: softprops/action-gh-release@v2
         with:
           name: QuantiCalc ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            out/QuantiCalc-*
-            out/android/**/*.apk
+            out/QuantiCalc-Windows.zip
+            out/QuantiCalc-Mac.zip
+            out/QuantiCalc-Linux.tar.gz
+            out/QuantiCalc-Android.apk

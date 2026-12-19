@@ -41,6 +41,20 @@ python tools/build_web.py                  # dist/web; serve it with any static 
 
 QuantiSheet pins a release in `requirements.txt` (`quanticalc @ git+https://github.com/Jondou6/quanticalc@vX.Y.Z`). Its `app/calculators.py`, `app/calculators_ui.py` and the other moved modules each replace themselves in `sys.modules` with the quanticalc module of the same name, so `from . import calculators` still works everywhere and gives the same module object. `app/calc_host.py` installs QuantiSheet as the host, which brings back its theme, From takeoff, Import Roof Report and Add to Estimate. To ship a calculator change to both apps, merge it here, tag a release, and bump the pin in QuantiSheet.
 
+## Signing
+
+GitHub Actions signs a build only when the repository secrets for it are set. Without them, the build still comes out, unsigned.
+
+| Build | Secrets | What CI does |
+|---|---|---|
+| Android | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signs the release APK (attached to the GitHub release) and the Play bundle `QuantiCalc-Android-Play.aab` (kept as a workflow artifact, for the Play Console) |
+| Mac | `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, plus the App Store Connect key below | Signs with Developer ID under the hardened runtime, notarizes with `notarytool` and staples the ticket |
+| iOS | `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`, `IOS_PROFILE_BASE64` (profile "QuantiCalc App Store"), `APPLE_TEAM_ID` | Archives and exports an App Store `.ipa`; on a `v*` tag, uploads it to TestFlight |
+| Apple, shared | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` | Used for notarization and the TestFlight upload |
+| Windows | none yet | Unsigned |
+
+Version numbers: Android's `versionCode` and iOS's build number are the workflow run number, and the version name is `quanticalc.__version__`.
+
 ## License
 
 QuantiCalc is dual-licensed by Allstate Services LLC:
