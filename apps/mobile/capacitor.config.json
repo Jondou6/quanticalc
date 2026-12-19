@@ -2,7 +2,7 @@
   "appId": "com.quantisheet.QuantiCalc",
   "appName": "QuantiCalc",
   "webDir": "www",
-  "backgroundColor": "#0e6a60",
+  "backgroundColor": "#1b1c1f",
   "android": { "allowMixedContent": false },
   "ios": { "contentInset": "always" }
 }

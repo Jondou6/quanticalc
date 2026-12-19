@@ -48,6 +48,11 @@ class Host:
             dark = False
         return DARK if dark else LIGHT
 
+    def extra_css(self, t):
+        """Qt style sheet added after the calculators' own (dialog_css), for
+        a host's own look. None by default."""
+        return ""
+
     def on_theme_changed(self, fn):
         """Call fn() when the app's theme changes."""
         try:

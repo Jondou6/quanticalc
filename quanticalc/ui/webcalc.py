@@ -149,3 +149,39 @@ def more_set(id, value=None):  # noqa: A002 - the page's word
         raise ValueError("That field isn't on the form any more.")
     webqt.set_value(w, value)
     return more_state()
+
+
+# ---- the Calculator card's keypad (Dec 19) ----------------------------------
+# The web page draws the keys itself (a grid of buttons reads better than a
+# form); every key press comes here so the engine's Keypad decides what it
+# does, the same as the desktop's buttons.
+_PAD = {"pad": None}
+
+
+def keypad_open():
+    from ..engine import keypad as kp
+    if _PAD["pad"] is None:
+        _PAD["pad"] = kp.Keypad()
+    return dict(_PAD["pad"].state(), page="keypad", basic=kp.BASIC_KEYS,
+                sci=kp.SCI_KEYS, labels=kp.LABELS)
+
+
+def keypad_press(key):
+    from ..engine import keypad as kp
+    if _PAD["pad"] is None:
+        _PAD["pad"] = kp.Keypad()
+    try:
+        st = _PAD["pad"].press(key)
+    except kp.CalcError:
+        st = _PAD["pad"].state()
+    return dict(st, page="keypad", pressed=key)
+
+
+def keypad_set(expr):
+    """Typed straight into the display (a keyboard)."""
+    from ..engine import keypad as kp
+    if _PAD["pad"] is None:
+        _PAD["pad"] = kp.Keypad()
+    _PAD["pad"].expr = str(expr or "")[:500]
+    _PAD["pad"].done = False
+    return dict(_PAD["pad"].state(), page="keypad")

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>QuantiCalc: construction calculators</title>
 <meta name="description" content="Concrete, brick and block, rebar, roofing, drywall, paint, earthwork, framing and more: QuantiSheet's construction calculators, free in your browser.">
-<meta name="theme-color" content="#0e6a60">
+<meta name="theme-color" content="#1b1c1f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -30,6 +30,25 @@
     <p class="sub">Choose one. The answer appears as you type.</p>
     <input id="search" type="search" placeholder="Search - tile, stucco, rebar, convert" autocomplete="off" aria-label="Search calculators">
     <div id="cards" class="cards"></div>
+  </section>
+  <section id="keypad" hidden>
+    <div class="kbar">
+      <div class="seg" role="group" aria-label="Calculator">
+        <button type="button" data-mode="basic" class="on">Basic</button>
+        <button type="button" data-mode="sci">Scientific</button>
+      </div>
+      <div class="seg" id="angle" role="group" aria-label="Angle">
+        <button type="button" data-k="deg" class="on">Deg</button>
+        <button type="button" data-k="rad">Rad</button>
+      </div>
+    </div>
+    <div class="screen">
+      <input id="kexpr" inputmode="none" autocomplete="off" spellcheck="false" aria-label="Expression" placeholder="0">
+      <div id="kval" class="kval" aria-live="polite">0</div>
+    </div>
+    <div id="ksci" class="kgrid sci" hidden></div>
+    <div id="kbasic" class="kgrid basic"></div>
+    <div class="khist" id="khist"></div>
   </section>
   <section id="calc" hidden>
     <div id="chips" class="chips"></div>

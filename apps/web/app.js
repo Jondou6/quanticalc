@@ -80,12 +80,14 @@
     state = st;
     document.querySelectorAll(".units button").forEach((b) =>
       b.classList.toggle("on", b.dataset.u === st.units));
-    const home = st.page === "home";
+    const home = st.page === "home", pad = st.page === "keypad";
     $("home").hidden = !home;
-    $("calc").hidden = home;
+    $("calc").hidden = home || pad;
+    $("keypad").hidden = !pad;
     $("back").hidden = home;
-    $("units").hidden = st.page === "more";
-    if (home) drawHome(st); else if (st.page === "more") drawMore(st); else drawCalc(st);
+    $("units").hidden = st.page === "more" || pad;
+    if (home) drawHome(st); else if (pad) drawKeypad(st);
+    else if (st.page === "more") drawMore(st); else drawCalc(st);
   }
 
   function drawHome(st) {
@@ -101,7 +103,7 @@
         const bt = document.createElement("b"); bt.textContent = c.title;
         const sm = document.createElement("small"); sm.textContent = c.subtitle;
         t.append(bt, sm); b.append(ic, t);
-        b.addEventListener("click", () => c.key === "more" ? openMore() : openTab(c.tab));
+        b.addEventListener("click", () => c.key === "more" ? openMore() : c.key === "calc" ? openKeypad() : openTab(c.tab));
         box.appendChild(b);
       }
       box.dataset.n = String(st.cards.length);
@@ -143,6 +145,70 @@
     drawRows($("rows"), st.rows);
     document.title = st.title + " - QuantiCalc";
   }
+
+  // ---- the Calculator card: keys drawn here, every press worked out by
+  // the engine's Keypad (quanticalc/engine/keypad.py)
+  let padMode = "basic";
+  try { padMode = localStorage.getItem("qcPadMode") || "basic"; } catch (e) { /* private mode */ }
+  const OPS = new Set(["÷", "×", "−", "+"]), FNS = new Set(["AC", "⌫", "%", "±"]);
+  function buildKeys(box, rows, labels) {
+    if (box.dataset.built) return;
+    for (const row of rows) for (const k of row) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = labels[k] || k; b.dataset.k = k;
+      if (k === "=") b.className = "eq"; else if (OPS.has(k)) b.className = "op"; else if (FNS.has(k)) b.className = "fn";
+      b.addEventListener("click", () => press(k));
+      box.appendChild(b);
+    }
+    box.dataset.built = "1";
+  }
+  function drawKeypad(st) {
+    if (st.basic) { buildKeys($("kbasic"), st.basic, st.labels); buildKeys($("ksci"), st.sci, st.labels); }
+    $("ksci").hidden = padMode !== "sci";
+    $("angle").hidden = padMode !== "sci";
+    document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === padMode));
+    document.querySelectorAll("#angle button").forEach((b) => b.classList.toggle("on", b.dataset.k === st.angle));
+    const ex = $("kexpr");
+    if (document.activeElement !== ex || st.pressed) ex.value = st.expr === "0" ? "" : st.expr;
+    const v = $("kval");
+    v.className = "kval";
+    if (st.error) {
+      if (st.pressed === "=") { v.textContent = st.error; v.classList.add("err"); }
+      else { v.classList.add("prev"); v.textContent = "…"; }
+    } else {
+      v.textContent = st.value;
+      if (!st.done && st.expr !== "0") v.classList.add("prev");
+    }
+    const h = $("khist"); h.textContent = "";
+    for (const [e, val] of (st.history || []).slice(0, 6)) {
+      const d = document.createElement("div");
+      const a = document.createElement("span"); a.textContent = e + " =";
+      const b = document.createElement("b"); b.textContent = val;
+      d.append(a, b);
+      d.addEventListener("click", () => call("keypad_set", { expr: e }).then(draw));
+      h.appendChild(d);
+    }
+    document.title = "Calculator - QuantiCalc";
+  }
+  function press(k) { return call("keypad_press", { key: k }).then(draw); }
+  function openKeypad() { call("keypad_open").then((st) => { draw(st); window.scrollTo(0, 0); }); }
+  document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+    padMode = b.dataset.mode;
+    try { localStorage.setItem("qcPadMode", padMode); } catch (e) { /* private mode */ }
+    call("keypad_open").then(draw);
+  }));
+  document.querySelectorAll("#angle button").forEach((b) => b.addEventListener("click", () => press(b.dataset.k)));
+  $("kexpr").addEventListener("input", () => call("keypad_set", { expr: $("kexpr").value }).then(draw));
+  // a keyboard works too: digits, + - * / ^ ( ) . %, Enter, Backspace, Esc
+  const KEYMAP = { "*": "×", "/": "÷", "-": "−", "+": "+", "Enter": "=", "=": "=", "Backspace": "⌫", "Escape": "AC",
+    "^": "pow", "(": "(", ")": ")", ".": ".", "%": "%", "!": "fact" };
+  document.addEventListener("keydown", (e) => {
+    if ($("keypad").hidden || e.target === $("kexpr") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = /^[0-9]$/.test(e.key) ? e.key : KEYMAP[e.key];
+    if (!k) return;
+    e.preventDefault();
+    press(k);
+  });
 
   function openMore() {
     call("more_open", { name: "datecalc" }).then((st) => { draw(st); window.scrollTo(0, 0); });

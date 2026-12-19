@@ -19,6 +19,53 @@ from quanticalc.engine import calcunits
 from quanticalc.ui import host
 
 
+class QuantiCalcHost(host.Host):
+    """QuantiCalc's look: QuantiSheet's dark theme, with bold, filled green
+    buttons (the Quanti red stays in the icon)."""
+
+    def tokens(self):
+        return host.DARK
+
+    def on_theme_changed(self, fn):
+        pass                       # always dark
+
+    def extra_css(self, t):
+        d = "QDialog#calcDialog "
+        green = (f"background:{t['accent']};color:{t['on_accent']};border:none;"
+                 "border-radius:8px;font-weight:700;padding:8px 18px;"
+                 "min-height:24px;")
+        return (f"{d}QDialogButtonBox QPushButton{{{green}}}"
+                f"{d}QDialogButtonBox QPushButton:hover{{background:{t['accent2']}}}"
+                f"{d}QPushButton#calcAdd{{{green}}}"
+                f"{d}QPushButton#calcCopy{{{green}}}"
+                f"{d}QPushButton#calcBack{{background:{t['surface2']};"
+                f"color:{t['text']};border:1px solid {t['border2']};"
+                "border-radius:8px;font-weight:600;padding:8px 14px}"
+                f"{d}QPushButton#calcChip{{background:{t['surface2']};"
+                f"color:{t['text']};border:1px solid {t['border2']};"
+                "border-radius:14px;font-weight:600;padding:6px 14px}"
+                f"{d}QPushButton#calcChip:checked{{{green}border-radius:14px}}")
+
+
+def dark_palette(app, t):
+    """Every plain Qt widget (spin boxes, labels, menus) in the dark tokens."""
+    from PySide6.QtGui import QColor, QPalette
+    app.setStyle("Fusion")
+    p = QPalette()
+    for role, key in ((QPalette.Window, "window"), (QPalette.Base, "surface2"),
+                      (QPalette.AlternateBase, "surface"),
+                      (QPalette.Button, "surface2"), (QPalette.Text, "text"),
+                      (QPalette.WindowText, "text"),
+                      (QPalette.ButtonText, "text"),
+                      (QPalette.ToolTipBase, "surface"),
+                      (QPalette.ToolTipText, "text"),
+                      (QPalette.Highlight, "accent"),
+                      (QPalette.HighlightedText, "on_accent"),
+                      (QPalette.PlaceholderText, "faint")):
+        p.setColor(role, QColor(t[key]))
+    app.setPalette(p)
+
+
 class Window(QMainWindow):
     """The main window: the Calculators dialog's contents fill it."""
 
@@ -52,7 +99,8 @@ def main(argv=None):
         app.setWindowIcon(QIcon(icon))
     store = QSettings()
     calcunits.use_store(lambda k: store.value(k), store.setValue)
-    host.install(host.Host())
+    host.install(QuantiCalcHost())
+    dark_palette(app, host.DARK)
     w = Window()
     w.show()
     return app.exec()

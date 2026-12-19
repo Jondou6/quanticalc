@@ -11,6 +11,10 @@ switches. "More" opens the calculators that are their own windows.
 
 # (key, icon, title, subtitle, tab titles, extra search words)
 CARDS = [
+    # Dec 19 (Jon): a regular and a scientific calculator, first
+    ("calc", "\U0001F9EE", "Calculator", "Basic and scientific",
+     ["Calculator"], "calculator basic scientific keypad math sin cos tan "
+     "log square root percent exponent"),
     ("concrete", "\U0001F3D7\ufe0f", "Concrete", "Yards, trucks, bags, mix",
      ["Concrete"], "slab footing wall column pier steps ready-mix cement"),
     ("masonry", "\U0001F9F1", "Brick & Block", "Bricks, CMU, mortar, grout",
@@ -56,6 +60,8 @@ CARDS = [
 # cartoonish"): 24 x 24, one stroke weight, drawn in the card's accent
 # colour - the same paths on the desktop (QtSvg) and the web (inline SVG).
 ICONS = {
+    'calc':
+        '<rect x="5" y="2.5" width="14" height="19" rx="2.2"/><rect x="8" y="5.5" width="8" height="3" rx=".6"/><path d="M8.6 12h.01M12 12h.01M15.4 12h.01M8.6 15.2h.01M12 15.2h.01M8.6 18.4h.01M12 18.4h.01"/><path d="M15.4 15.2v3.2"/>',
     'concrete':
         '<path d="M3 15l9-5 9 5-9 5z"/><path d="M3 15v3l9 5 9-5v-3"/><path d="M12 20v3"/><path d="M8 7.5 12 5l4 2.5"/>',
     'masonry':

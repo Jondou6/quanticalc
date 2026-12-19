@@ -1909,7 +1909,25 @@ def dialog_css(t):
         f"background:{t['surface']};border:1px solid {t['border2']};"
         f"border-radius:8px;padding:4px 8px;color:{t['text']}}}"
         f"{d}QLineEdit:focus,{d}QDoubleSpinBox:focus,{d}QSpinBox:focus{{"
-        f"border-color:{t['accent_text']}}}")
+        f"border-color:{t['accent_text']}}}"
+        # Dec 19: the Calculator card's keypad
+        f"{d}QLineEdit#keypadDisplay{{background:{t['surface']};color:"
+        f"{t['text']};border:1px solid {t['border2']};border-radius:10px;"
+        "padding:10px 14px;font-size:22px;qproperty-alignment:AlignRight}"
+        f"{d}QPushButton#keyNum{{background:{t['surface2']};color:{t['text']};"
+        f"border:1px solid {t['border']};border-radius:10px;font-size:18px;"
+        "font-weight:600}"
+        f"{d}QPushButton#keyNum:hover{{border-color:{t['accent_text']}}}"
+        f"{d}QPushButton#keyFn{{background:{t['surface']};color:{t['text']};"
+        f"border:1px solid {t['border']};border-radius:10px;font-size:15px}}"
+        f"{d}QPushButton#keyFn:hover{{border-color:{t['accent_text']}}}"
+        f"{d}QPushButton#keyOp{{background:{t['accent_soft']};color:"
+        f"{t['accent_text']};border:1px solid {t['accent']};"
+        "border-radius:10px;font-size:20px;font-weight:700}"
+        f"{d}QPushButton#keyEq{{background:{t['accent']};color:"
+        f"{t['on_accent']};border:none;border-radius:10px;font-size:22px;"
+        "font-weight:700}"
+        f"{d}QPushButton#keyEq:hover{{background:{t['accent2']}}}")
 
 
 def _headless():
@@ -1958,6 +1976,9 @@ class CalculatorDialog(QDialog):
         self.framing = tu.FramingTab(doc, self.units)
         self.convert = tu.ConverterTab(doc, self.units)
         self.weight = tu.SteelWeightTab(doc, self.units)
+        # Dec 19 (Jon): the regular and scientific calculator
+        from .keypad_ui import KeypadTab
+        self.keypad = KeypadTab(doc)
         for w, name in ((self.rebar, "Rebar"), (self.beam, "Beam / Header"),
                         (self.column, "Column / Post"),
                         (self.footing, "Footing Size"),
@@ -1973,7 +1994,8 @@ class CalculatorDialog(QDialog):
                         (self.plaster, "Plaster && Stucco"),
                         (self.framing, "Framing && Lumber"),
                         (self.convert, "Unit Converter"),
-                        (self.weight, "Steel && Rebar Weight")):
+                        (self.weight, "Steel && Rebar Weight"),
+                        (self.keypad, "Calculator")):
             # the longer forms scroll rather than stretch the window
             area = QScrollArea()
             area.setWidgetResizable(True)
@@ -2004,6 +2026,9 @@ class CalculatorDialog(QDialog):
         self.add_btn = bb.addButton("Add to Estimate",
                                     QDialogButtonBox.ActionRole)
         self.add_btn.clicked.connect(lambda: self.add_to_estimate())
+        from . import host as _host
+        if not _host.current.has_drawings:     # QuantiCalc: no estimate
+            self.add_btn.hide()
         # Dec 18: big and obvious (44 px, the touch-target size)
         for b in (copy, self.add_btn):
             b.setMinimumHeight(44)
@@ -2037,7 +2062,8 @@ class CalculatorDialog(QDialog):
             return
         from . import host
         try:
-            self.setStyleSheet(dialog_css(host.current.tokens()))
+            t = host.current.tokens()
+            self.setStyleSheet(dialog_css(t) + host.current.extra_css(t))
             if self.home is not None:
                 self.home.restyle()
             self._tab_changed()          # the answer, in the new colours
@@ -2142,8 +2168,10 @@ class CalculatorDialog(QDialog):
         if self.home is not None:
             self.home.setVisible(False)
         self.tabs.setVisible(True)
-        for w in (self.back_btn, self.switch, self.copy_btn, self.add_btn):
+        from . import host
+        for w in (self.back_btn, self.switch, self.copy_btn):
             w.setVisible(True)
+        self.add_btn.setVisible(host.current.has_drawings)
         self._chips()
 
     def _chips(self):

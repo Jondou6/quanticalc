@@ -4,10 +4,10 @@ from decimal import Decimal
 from quanticalc.engine import calchome, calcunits, haul
 
 
-def test_fifteen_cards_and_search():
-    assert len(calchome.CARDS) == 15
+def test_sixteen_cards_and_search():
+    assert len(calchome.CARDS) == 16           # 15 + Calculator (Dec 19)
     keys = [c[0] for c in calchome.CARDS]
-    assert len(set(keys)) == 15
+    assert len(set(keys)) == 16
 
 
 def test_haul_engine():
