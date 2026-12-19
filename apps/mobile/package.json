@@ -1,16 +1,18 @@
 {
   "name": "quanticalc-mobile",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "QuantiCalc for iPhone, iPad and Android: the web build in a Capacitor app",
-  "license": "AGPL-3.0-or-later",
+  "license": "SEE LICENSE IN ../../LICENSING.md",
   "scripts": {
     "web": "python3 ../../tools/build_web.py www",
     "sync": "npm run web && cap sync",
     "android": "npm run sync && cap open android",
     "ios": "npm run sync && cap open ios"
   },
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",

@@ -52,3 +52,10 @@ h1{margin:4px 0 2px;font-size:26px}
 @media (max-width:520px){.rows{grid-template-columns:1fr}.rows label{margin-top:4px}}
 .rows label.chk{color:var(--text);display:flex;align-items:center;gap:8px}
 .chips .ttl{margin:0 0 4px;font-size:20px}
+.foot .link{border:0;background:none;color:var(--acc-text);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+#about{max-width:min(560px,92vw);border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);padding:18px 20px;font-size:14px}
+#about::backdrop{background:rgba(0,0,0,.45)}
+#about h2{margin:0 0 6px;font-size:20px}#about h3{font-size:15px;margin:14px 0 4px}
+#about ul{padding-left:18px;margin:4px 0}#about a{color:var(--acc-text)}
+#about form{display:flex;justify-content:flex-end;margin-top:12px}
+#about .go{height:36px;padding:0 16px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}

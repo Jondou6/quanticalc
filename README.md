@@ -43,4 +43,9 @@ QuantiSheet pins a release in `requirements.txt` (`quanticalc @ git+https://gith
 
 ## License
 
-GNU AGPL-3.0-or-later, the same as QuantiSheet. © Allstate Services LLC.
+QuantiCalc is dual-licensed by Allstate Services LLC:
+
+- **Open source:** Source code in this repository is licensed under **GNU AGPL-3.0-or-later** (see [`LICENSE`](LICENSE)).
+- **Apple App Store / proprietary builds:** Official builds published by Allstate Services LLC on the Apple App Store are distributed under Allstate Services LLC's proprietary App Store license (Apple's Standard EULA), not the AGPL.
+
+See [`LICENSING.md`](LICENSING.md) for full details, third-party notices, and contributor (CLA) requirements. © 2026 Allstate Services LLC.

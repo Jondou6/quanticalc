@@ -291,6 +291,38 @@
   });
 
   const VERSION = document.querySelector('script[src^="app.js"]').src.split("v=")[1] || "";
+
+  // About & Legal: which license this copy is under depends on where it
+  // came from (LICENSING.md) - the App Store build is under Apple's
+  // Standard EULA; the web, desktop and Android builds are the AGPL code
+  const SRC = "https://github.com/Jondou6/quanticalc";
+  function platform() {
+    try { return (window.Capacitor && window.Capacitor.getPlatform()) || "web"; } catch (e) { return "web"; }
+  }
+  function about() {
+    const p = platform();
+    $("aboutVer").textContent = "QuantiCalc " + VERSION + " - QuantiSheet's construction calculators, by Allstate Services LLC.";
+    const lic = $("aboutLicense");
+    lic.textContent = "";
+    if (p === "ios") {
+      lic.append("QuantiCalc for iOS is licensed by Allstate Services LLC under Apple's Standard End User License Agreement (EULA), not the GNU AGPL. Open-source source code is separately available under GNU AGPL-3.0-or-later at ");
+    } else {
+      lic.append("This copy of QuantiCalc is free software under the GNU Affero General Public License, version 3 or later, with no warranty. Its source code is at ");
+    }
+    const a = document.createElement("a"); a.href = SRC; a.textContent = SRC.replace("https://", ""); a.target = "_blank"; a.rel = "noopener";
+    lic.append(a, ". See LICENSING.md there for how QuantiCalc is licensed.");
+    const third = [["Pyodide (runs the calculators in this app)", "Mozilla Public License 2.0", "https://github.com/pyodide/pyodide/blob/main/LICENSE"],
+      ["CPython, included in Pyodide", "Python Software Foundation License", "https://docs.python.org/3/license.html"]];
+    if (p !== "web") third.push(["Capacitor (the app shell)", "MIT License", "https://github.com/ionic-team/capacitor/blob/main/LICENSE"]);
+    const ul = $("aboutThird"); ul.textContent = "";
+    for (const [n, l, u] of third) {
+      const li = document.createElement("li"); const x = document.createElement("a");
+      x.href = u; x.textContent = l; x.target = "_blank"; x.rel = "noopener";
+      li.append(n + " - ", x); ul.appendChild(li);
+    }
+    $("about").showModal();
+  }
+  $("aboutBtn").addEventListener("click", about);
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("sw.js").catch(() => null);
   }

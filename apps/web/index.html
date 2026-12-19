@@ -43,8 +43,19 @@
 </main>
 <footer class="foot">
   QuantiCalc __VERSION__ · the calculators from <a href="https://quantisheet.com">QuantiSheet</a> ·
-  <a href="https://github.com/Jondou6/quanticalc">source (AGPL-3.0)</a> · Allstate Services LLC
+  <a href="https://github.com/Jondou6/quanticalc">source (AGPL-3.0)</a> · Allstate Services LLC ·
+  <button id="aboutBtn" type="button" class="link">About &amp; Legal</button>
 </footer>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle">About QuantiCalc</h2>
+  <p id="aboutVer"></p>
+  <p id="aboutLicense"></p>
+  <p>QuantiCalc is a calculation aid only; users are responsible for verifying all quantities, units, and bids.</p>
+  <h3>Third-party notices</h3>
+  <ul id="aboutThird"></ul>
+  <p>"QuantiCalc", "QuantiSheet", and their logos are trademarks of Allstate Services LLC. © 2026 Allstate Services LLC.</p>
+  <form method="dialog"><button class="go" type="submit">Close</button></form>
+</dialog>
 <script src="app.js?v=__VERSION__"></script>
 </body>
 </html>
