@@ -187,7 +187,8 @@ jobs:
           if [ "$HAS_KEY" = "true" ]; then
             cp apk/release/app-release.apk ../../../../out/QuantiCalc-Android.apk
             cp bundle/release/app-release.aab ../../../../out/QuantiCalc-Android-Play.aab
-            "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs ../../../../out/QuantiCalc-Android.apk | head -3
+            SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+            "$SIGNER" verify --print-certs ../../../../out/QuantiCalc-Android.apk
           fi
           rm -f "$RUNNER_TEMP/upload.jks"
       - uses: actions/upload-artifact@v4
