@@ -184,4 +184,5 @@ def keypad_set(expr):
         _PAD["pad"] = kp.Keypad()
     _PAD["pad"].expr = str(expr or "")[:500]
     _PAD["pad"].done = False
+    _PAD["pad"].expr_ans = _PAD["pad"].ans
     return dict(_PAD["pad"].state(), page="keypad")

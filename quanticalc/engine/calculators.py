@@ -102,10 +102,13 @@ GROUT_CF_PER_SF = {6: 0.19, 8: 0.30, 10: 0.41, 12: 0.51}
 CELL_PITCH_IN = 8.0           # one cell every 8 in along a running bond wall
 GROUT_SPACINGS = (16, 24, 32, 40, 48)
 GROUT_WASTE_PCT = 10.0
-# mortar (bags of masonry cement, 70 lb) and sand (tons) per 1,000 units -
-# common starting points; check the supplier's numbers
+# mortar (bags of masonry cement, 70 lb, about 1 cu ft) and sand (tons) per
+# 1,000 units - common starting points; check the supplier's numbers. Sand
+# at 3 parts to 1 of masonry cement by volume, about 1.35 tons per CY:
+# brick 7 bags x 3 cf = 21 cf = 1.05 t; block 33 x 3 = 99 cf = 4.95 t
+# (Dec 20 review: the old 0.5 and 2.5 tons were about half).
 MORTAR_PER_1000 = {"brick": 7.0, "cmu": 33.0}
-SAND_TONS_PER_1000 = {"brick": 0.5, "cmu": 2.5}
+SAND_TONS_PER_1000 = {"brick": 1.0, "cmu": 5.0}
 
 
 def kind_of(unit):

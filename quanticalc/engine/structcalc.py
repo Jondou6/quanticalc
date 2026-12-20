@@ -107,7 +107,7 @@ def rebar_area(area_sf, spacing_in, bar=4, each_way=True, waste_pct=5.0,
     lf = A * 12 / s * (2 if each_way else 1)
     lapped = lf * stock / (stock - lap)
     return _weigh({"bars": 0, "lf": lapped,
-                   "laps": int(round(lapped - lf) / lap) if lap else 0},
+                   "laps": int(round((lapped - lf) / lap)) if lap else 0},
                   bar, waste_pct, stock)
 
 
@@ -123,13 +123,28 @@ def _weigh(out, bar, waste_pct, stock_ft=STOCK_FT):
 
 
 # ------------------------------------------------------------- sections
-def dressed(nominal):
+def dressed(nominal, timber=False):
     """Sawn lumber dressed (actual) size in inches from the nominal:
-    2 -> 1.5, 4 -> 3.5, 6 -> 5.5, 8 -> 7.25, 10 -> 9.25, 12 -> 11.25."""
+    1 -> 3/4, 2 -> 1.5, 4 -> 3.5, 6 -> 5.5, 8 -> 7.25, 10 -> 9.25,
+    12 -> 11.25. Timbers (5 in and thicker both ways) lose 1/2 in at
+    every size: 8x8 is 7-1/2 x 7-1/2 (timber=True)."""
     n = _pos(nominal, "nominal size", zero_ok=False)
-    if n < 2:
+    if n < 1:
         return n
+    if n < 2:
+        return n - 0.25                 # boards: 1 -> 3/4, 5/4 -> 1
+    if timber:
+        return n - 0.5
     return n - 0.5 if n <= 6 else n - 0.75
+
+
+def dressed_pair(b_nominal, d_nominal):
+    """(b, d) dressed: a timber when both nominal sizes are 5 or more
+    (6x8 is 5-1/2 x 7-1/2), else dimension lumber (2x8 is 1-1/2 x 7-1/4)."""
+    b = _pos(b_nominal, "width", zero_ok=False)
+    d = _pos(d_nominal, "depth", zero_ok=False)
+    timber = min(b, d) >= 5
+    return dressed(b, timber), dressed(d, timber)
 
 
 def rect_section(b_in, d_in, plies=1):
@@ -199,25 +214,50 @@ def beam(span_ft, w_plf=0.0, p_lb=0.0, a_ft=None, section=None, E_psi=None,
 
 
 # ---------------------------------------------------------------- columns
+# NDS 15.3: a built-up column buckling across its plies carries Kf of a
+# solid one - 0.6 nailed, 0.75 bolted. Buckling the other way it acts solid.
+BUILT_UP_KF = {"nailed": 0.6, "bolted": 0.75}
+
+
+def _ylinen(le_d, Fc, Emin, c, Kf=1.0):
+    FcE = 0.822 * Emin / le_d ** 2
+    r = FcE / Fc
+    q = (1 + r) / (2 * c)
+    return Kf * (q - math.sqrt(q * q - r / c)), FcE
+
+
 def wood_column(height_ft, b_in, d_in, Fc_psi, Emin_psi, K=1.0, c=0.8,
-                plies=1):
-    """Axial capacity of a solid rectangular wood post: the Ylinen column
-    curve on the weak axis, with Fc and Emin as typed (already adjusted
-    for the job). {le_d, FcE, Cp, Fc_star, P_allow_lb, slender_ok}."""
-    sec = rect_section(b_in, d_in, plies)
-    least = min(sec["b"], sec["d"])
+                plies=1, fastening="nailed"):
+    """Axial capacity of a rectangular wood post: the Ylinen column curve
+    about both axes, with Fc and Emin as typed (already adjusted for the
+    job). With plies > 1 (b_in is one ply), the axis across the plies
+    takes the NDS built-up factor Kf for `fastening` ("nailed" 0.6 or
+    "bolted" 0.75), so a nailed 3-ply 2x6 isn't read as a solid 6x6.
+    {le_d, FcE, Cp, Kf, Fc_star, P_allow_lb, slender_ok}."""
+    n = int(_pos(plies, "plies", zero_ok=False))
+    sec = rect_section(b_in, d_in, n)
     le = _pos(K, "K", zero_ok=False) * _pos(height_ft, "height",
                                              zero_ok=False) * 12
-    le_d = le / least
     Fc = _pos(Fc_psi, "Fc", zero_ok=False)
-    FcE = 0.822 * _pos(Emin_psi, "Emin", zero_ok=False) / le_d ** 2
-    r = FcE / Fc
+    Emin = _pos(Emin_psi, "Emin", zero_ok=False)
     c = _pos(c, "c", zero_ok=False)
-    q = (1 + r) / (2 * c)
-    Cp = q - math.sqrt(q * q - r / c)
-    return {"le_d": le_d, "FcE": FcE, "Cp": Cp, "Fc_star": Fc * Cp,
-            "P_allow_lb": Fc * Cp * sec["A"], "slender_ok": le_d <= 50,
-            "A": sec["A"]}
+    if n > 1:
+        if fastening not in BUILT_UP_KF:
+            raise ValueError("fastening: nailed or bolted")
+        kf = BUILT_UP_KF[fastening]
+    else:
+        kf = 1.0
+    # axis 1 buckles across the plies (b), axis 2 along them (d)
+    cp1, fce1 = _ylinen(le / sec["b"], Fc, Emin, c, kf)
+    cp2, fce2 = _ylinen(le / sec["d"], Fc, Emin, c)
+    if cp1 <= cp2:
+        Cp, FcE, le_d, used_kf = cp1, fce1, le / sec["b"], kf
+    else:
+        Cp, FcE, le_d, used_kf = cp2, fce2, le / sec["d"], 1.0
+    slender = max(le / sec["b"], le / sec["d"])
+    return {"le_d": le_d, "FcE": FcE, "Cp": Cp, "Kf": used_kf,
+            "Fc_star": Fc * Cp, "P_allow_lb": Fc * Cp * sec["A"],
+            "slender_ok": slender <= 50, "A": sec["A"]}
 
 
 def steel_column(height_ft, A_in2, r_in, Fy_psi=50000.0, E_psi=29e6, K=1.0,
@@ -237,8 +277,11 @@ def steel_column(height_ft, A_in2, r_in, Fy_psi=50000.0, E_psi=29e6, K=1.0,
         else 0.877 * Fe
     Pn = Fcr * A
     allow = Pn / 1.67 if method == "ASD" else 0.9 * Pn
+    # ASD's Pn / 1.67 is compared with service loads; LRFD's 0.9 Pn is a
+    # design strength, compared with factored loads (Dec 20 review)
     return {"KLr": KLr, "Fe": Fe, "Fcr": Fcr, "Pn_lb": Pn,
-            "P_allow_lb": allow, "slender_ok": KLr <= 200}
+            "P_allow_lb": allow, "slender_ok": KLr <= 200,
+            "method": "ASD" if method == "ASD" else "LRFD"}
 
 
 # ---------------------------------------------------------------- footings

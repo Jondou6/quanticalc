@@ -72,6 +72,13 @@ class _Obj(metaclass=_Zeros):
         # appearance only: accepted and ignored
         if name.startswith("_"):
             raise AttributeError(name)
+        if name == "valueChanged" or (name == "textChanged" and
+                                      type(self).__name__ == "QComboBox"):
+            # only the spin boxes have it (they make their own); a made-up
+            # one on a combo box never fires, and the forms' "valueChanged
+            # or currentIndexChanged" then left web answers stale when a
+            # choice changed (Dec 20 review: Column's ASD / LRFD)
+            raise AttributeError(name)
         if (name.startswith(("set", "add", "insert")) and name != "setParent"
                 or name in _NOOPS):
             return lambda *a, **k: None

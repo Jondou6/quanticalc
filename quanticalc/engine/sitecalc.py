@@ -12,7 +12,7 @@ import math
 CY = 27.0
 SWELL_PCT = 25.0          # common earth, bank to loose
 SHRINK_PCT = 10.0         # bank to compacted
-TRUCK_CY = 12.0           # loose CY a tandem dump carries
+TRUCK_CY = 14.0           # loose CY a tandem dump carries (Haul uses the same)
 TONS_PER_CY = {"Crushed stone / gravel": 1.40, "Sand": 1.35,
                "Topsoil": 1.10, "Asphalt (hot mix)": 2.00,
                "Recycled concrete": 1.25}
@@ -91,17 +91,19 @@ def drywall(wall_sf=0.0, ceiling_sf=0.0, openings_sf=0.0, board="4 x 8",
             compound_per_1000=COMPOUND_LB_PER_1000,
             screws_per_1000=SCREWS_PER_1000):
     """Boards, tape, joint compound and screws for walls and ceilings."""
-    net = max(0.0, _pos(wall_sf, "wall area") + _pos(ceiling_sf,
-              "ceiling area") - _pos(openings_sf, "openings"))
-    net *= max(1, int(_pos(layers, "layers")))
+    face = max(0.0, _pos(wall_sf, "wall area") + _pos(ceiling_sf,
+               "ceiling area") - _pos(openings_sf, "openings"))
+    # every layer takes boards and screws; only the face layer is taped
+    # and finished (Dec 20 review: 2 layers doubled the tape and mud)
+    net = face * max(1, int(_pos(layers, "layers")))
     if board not in BOARD_SF:
         raise ValueError(f"board: one of {', '.join(BOARD_SF)}")
     w = 1 + _pos(waste_pct, "waste") / 100
-    k = net / 1000
-    return {"net_sf": net,
+    k, kf = net / 1000, face / 1000
+    return {"net_sf": net, "face_sf": face,
             "boards": int(_up(net * w / BOARD_SF[board])),
-            "tape_lf": _up(k * _pos(tape_per_1000, "tape")),
-            "compound_lb": _up(k * _pos(compound_per_1000, "compound")),
+            "tape_lf": _up(kf * _pos(tape_per_1000, "tape")),
+            "compound_lb": _up(kf * _pos(compound_per_1000, "compound")),
             "screws": int(_up(k * _pos(screws_per_1000, "screws")))}
 
 

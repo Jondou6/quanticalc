@@ -879,10 +879,10 @@ class BeamTab(_CheckTab):
         if self.kind.currentData() == "typed":
             return {"A": self.A.value(), "S": self.S.value(),
                     "I": self.I.value()}, False
-        conv = sc.dressed if self.nominal.currentIndex() == 0 else \
-            (lambda v: v)
-        return sc.rect_section(conv(self.b.value()), conv(self.d.value()),
-                               self.plies.value()), True
+        b, d = self.b.value(), self.d.value()
+        if self.nominal.currentIndex() == 0:
+            b, d = sc.dressed_pair(b, d)
+        return sc.rect_section(b, d, self.plies.value()), True
 
     def result(self):
         sec, rect = self.section()
@@ -918,7 +918,7 @@ class ColumnTab(_CheckTab):
 
     def __init__(self, doc=None):
         super().__init__(doc)
-        self.kind = _combo([("Wood post (solid)", "wood"),
+        self.kind = _combo([("Wood post (solid or built-up)", "wood"),
                             ("Steel column", "steel")])
         self.tall = _spin(10, " ft", 200)
         self.K = _spin(1.0, "", 5, 2)
@@ -927,6 +927,9 @@ class ColumnTab(_CheckTab):
         self.d = _spin(4, " in nominal", 48, 2)
         self.plies = QSpinBox()
         self.plies.setRange(1, 6)
+        # NDS 15.3 built-up columns: nailed 0.6, bolted 0.75 (Dec 20 review)
+        self.fastening = _combo([("Nailed (Kf 0.6)", "nailed"),
+                                 ("Bolted (Kf 0.75)", "bolted")])
         self.Fc = _spin(1000, " psi", 100000, 0)
         self.Emin = _spin(580000, " psi", 10000000, 0)
         self.A = _spin(5.26, " in²", 1000, 2)
@@ -942,6 +945,8 @@ class ColumnTab(_CheckTab):
                                 ("b", "Width", self.b),
                                 ("d", "Depth", self.d),
                                 ("plies", "Plies", self.plies),
+                                ("fastening", "Plies fastened",
+                                 self.fastening),
                                 ("Fc", "Allowable compression Fc'", self.Fc),
                                 ("Emin", "Emin'", self.Emin),
                                 ("A", "Area A", self.A),
@@ -953,6 +958,7 @@ class ColumnTab(_CheckTab):
             sig = getattr(wdg, "valueChanged", None) or \
                 wdg.currentIndexChanged
             sig.connect(self.update)
+        self.plies.valueChanged.connect(self._kind_changed)
         self.kind.currentIndexChanged.connect(self._kind_changed)
         self._kind_changed()
 
@@ -961,6 +967,8 @@ class ColumnTab(_CheckTab):
         for key, wdg in self.rows.items():
             vis = (key not in ("b", "d", "plies", "Fc", "Emin") or wood) and \
                 (key not in ("A", "r", "Fy", "method") or not wood)
+            if key == "fastening":
+                vis = wood and self.plies.value() > 1
             wdg.setVisible(vis)
             lab = self.form.labelForField(wdg)
             if lab is not None:
@@ -969,11 +977,11 @@ class ColumnTab(_CheckTab):
 
     def result(self):
         if self.kind.currentData() == "wood":
-            return sc.wood_column(self.tall.value(),
-                                  sc.dressed(self.b.value()),
-                                  sc.dressed(self.d.value()),
+            b, d = sc.dressed_pair(self.b.value(), self.d.value())
+            return sc.wood_column(self.tall.value(), b, d,
                                   self.Fc.value(), self.Emin.value(),
-                                  self.K.value(), plies=self.plies.value())
+                                  self.K.value(), plies=self.plies.value(),
+                                  fastening=self.fastening.currentData())
         return sc.steel_column(self.tall.value(), self.A.value(),
                                self.r.value(), self.Fy.value(),
                                K=self.K.value(),
@@ -991,10 +999,19 @@ class ColumnTab(_CheckTab):
             "" if r["slender_ok"] else
             " - <b style='color:#b00020'>too slender</b> (over " +
             ("50" if wood else "200") + ")")
-        txt = (f"Allowable axial load about <b>{r['P_allow_lb']:,.0f} lb"
-               f"</b>. {slender}.")
+        lrfd = not wood and r.get("method") == "LRFD"
+        if lrfd:
+            txt = (f"Design strength (0.9 Pn) about <b>{r['P_allow_lb']:,.0f}"
+                   f" lb</b> - compare it with the factored load. {slender}.")
+        else:
+            txt = (f"Allowable axial load about <b>{r['P_allow_lb']:,.0f} lb"
+                   f"</b>. {slender}.")
+            if wood and r.get("Kf", 1.0) < 1:
+                txt += (f"<br>Built-up post: Kf {r['Kf']:g} across the plies"
+                        " (NDS 15.3).")
         if self.load.value():
-            txt += "<br>" + self._rows([("Load (lb)", self.load.value(),
+            txt += "<br>" + self._rows([("Factored load (lb)" if lrfd else
+                                         "Load (lb)", self.load.value(),
                                          r["P_allow_lb"],
                                          self.load.value() <=
                                          r["P_allow_lb"]
@@ -1004,8 +1021,11 @@ class ColumnTab(_CheckTab):
 
     def text(self):
         r = self.result()
+        what = ("design strength (LRFD, vs factored load)"
+                if r.get("method") == "LRFD" and
+                self.kind.currentData() != "wood" else "allowable")
         return (f"Column - {self.kind.currentText()}, {self.tall.value():g}"
-                f" ft: about {r['P_allow_lb']:,.0f} lb allowable "
+                f" ft: about {r['P_allow_lb']:,.0f} lb {what} "
                 f"(preliminary)")
 
 
@@ -1500,7 +1520,9 @@ class DrywallTab(_FormTab):
                 f" for {r['net_sf']:,.0f} SF with {self.waste.value():g}% "
                 f"waste - {r['tape_lf']:,.0f} LF tape, "
                 f"{r['compound_lb']:,.0f} lb joint compound, "
-                f"{r['screws']:,} screws")
+                f"{r['screws']:,} screws" +
+                (f" (tape and compound for the {r['face_sf']:,.0f} SF face "
+                 "layer only)" if r["net_sf"] > r["face_sf"] else ""))
 
     def estimate_rows(self):
         r = self.result()
@@ -1590,6 +1612,14 @@ class ElectricalTab(_FormTab):
         self.sets = QSpinBox()
         self.sets.setRange(1, 12)
         self.allowed = _spin(3, " % allowed drop", 10, 1)
+        # NEC 110.14(C) and 210.19(A) (Dec 20 review)
+        self.terminals = _combo([("Auto - 60 C up to 100 A (110.14(C))",
+                                  "auto"),
+                                 ("75 C - equipment listed for 75 C", "75"),
+                                 ("60 C", "60")])
+        self.continuous = _combo([("Not continuous", False),
+                                  ("Continuous (3 h or more): x 125%",
+                                   True)])
         self.conductors = QSpinBox()
         self.conductors.setRange(1, 12)
         self.conductors.setValue(2)
@@ -1606,12 +1636,16 @@ class ElectricalTab(_FormTab):
                        ("phase", "Phase", self.phase),
                        ("sets", "Parallel sets", self.sets),
                        ("allowed", "Allowed drop", self.allowed),
+                       ("terminals", "Terminations", self.terminals),
+                       ("continuous", "Load is", self.continuous),
                        ("conductors", "Conductors in the run", self.conductors),
                        ("conduit", "Conduit", self.conduit),
                        ("wires", "THHN wires", self.wires),
                        ("trade", "Conduit size", self.trade)))
         self.v.insertWidget(1, _note_text(
-            "NEC 2023 tables: 310.16 at 75 C (not more than three "
+            "NEC 2023 tables: 310.16 at 60 C or 75 C as the terminations "
+            "allow (110.14(C): 60 C for circuits of 100 A or less unless the "
+            "equipment is listed for 75 C; not more than three "
             "current-carrying conductors, 30 C ambient), Chapter 9 Tables "
             "1, 4, 5 and 8. For estimating; the engineer of record and the "
             "local code decide."))
@@ -1621,9 +1655,10 @@ class ElectricalTab(_FormTab):
     def _kind_changed(self, *_):
         k = self.kind.currentData()
         self._show({"vd": ("metal", "size", "amps", "length", "volts",
-                           "phase", "sets", "conductors"),
+                           "phase", "sets", "terminals", "conductors"),
                     "size": ("metal", "amps", "length", "volts", "phase",
-                             "allowed", "conductors"),
+                             "allowed", "terminals", "continuous",
+                             "conductors"),
                     "fill": ("conduit", "wires", "trade", "length")}[k])
         self.update()
 
@@ -1657,13 +1692,16 @@ class ElectricalTab(_FormTab):
                                     self.amps.value(), self.length.value(),
                                     self.volts.currentData(),
                                     self.phase.currentData(),
-                                    self.sets.value())
+                                    self.sets.value(),
+                                    self.terminals.currentData())
         if k == "size":
             return mep.wire_for_load(self.amps.value(), self.length.value(),
                                      self.volts.currentData(),
                                      self.phase.currentData(),
                                      self.metal.currentData(),
-                                     self.allowed.value())
+                                     self.allowed.value(),
+                                     self.terminals.currentData(),
+                                     self.continuous.currentData())
         return mep.conduit_fill(self.conduit.currentData(), self._wires(),
                                 self.trade.currentData() or None)
 
@@ -1673,19 +1711,22 @@ class ElectricalTab(_FormTab):
             warn = "" if r["ok_ampacity"] else (
                 f"<br><span style='color:#b00020'>{self.amps.value():g} A is "
                 f"more than this wire carries ({r['ampacity']:g} A at "
-                "75 C)</span>")
+                f"{r['temp_c']} C)</span>")
             hi = " - over 3% for a branch circuit" if r["pct"] > 3 else ""
             return (f"<b>{_c2(r['volts']):.2f} V drop ({_c2(r['pct']):.2f}%)</b>, "
                     f"{r['at_load']:.1f} V at the load{hi}; the wire "
-                    f"carries {r['ampacity']:g} A{warn}")
+                    f"carries {r['ampacity']:g} A at {r['temp_c']} C{warn}")
         if k == "size":
             d = r["drop"]
-            why = "for the load" if r["by"] == "ampacity" else \
+            load = (f" ({self.amps.value():g} A x 125% = "
+                    f"{r['design_amps']:g} A continuous)"
+                    if self.continuous.currentData() else "")
+            why = "for the load" + load if r["by"] == "ampacity" else \
                 f"to keep the drop under {self.allowed.value():g}% " \
                 f"({r['smallest_for_amps']} carries the load)"
             return (f"<b>{r['size']} {self.metal.currentText().lower()}</b> "
                     f"{why}: {_c2(d['volts']):.2f} V drop ({_c2(d['pct']):.2f}%), "
-                    f"carries {d['ampacity']:g} A")
+                    f"carries {d['ampacity']:g} A at {r['temp_c']} C")
         ok = "fits" if r["ok"] else "<span style='color:#b00020'>is " \
             "over the limit</span>"
         return (f"<b>{r['trade_size']}\" {self.conduit.currentData()}</b> "

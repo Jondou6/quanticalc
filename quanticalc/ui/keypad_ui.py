@@ -87,6 +87,7 @@ class KeypadTab(QWidget):
 
     def _typed(self, text):
         self.pad.expr = text
+        self.pad.expr_ans = self.pad.ans
         self.pad.done = False
         self.show_state(self.pad.state(), keep_display=True)
 
