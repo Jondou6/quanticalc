@@ -94,3 +94,7 @@ h1{margin:4px 0 2px;font-size:26px}
 .khist div{display:flex;justify-content:space-between;gap:12px;padding:6px 2px;border-top:1px solid var(--line);cursor:pointer}
 .khist div b{color:var(--text);font-weight:600}
 @media (max-width:380px){.kgrid button{height:56px}.kgrid.sci button{height:44px;font-size:14px}}
+/* iPhone zooms the page in on any text box under 16px and leaves it zoomed
+   (Dec 20: Concrete "blew up"). The old shorthand (16px plus inherit) was not valid CSS,
+   so boxes fell back to 13px. Every box stays at 16px or more. */
+input,select,textarea{font-size:max(16px,1em)}
