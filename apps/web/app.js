@@ -7,6 +7,15 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
+  // In the iPhone and iPad app the page is the app's screen, not a web
+  // page: it never zooms, so a field's keyboard can't leave it enlarged
+  // and shifted sideways (the Concrete Length field did in 0.3.0/0.3.1)
+  try {
+    if (window.Capacitor && window.Capacitor.getPlatform() === "ios") {
+      const vp = document.querySelector('meta[name="viewport"]');
+      if (vp) vp.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover");
+    }
+  } catch (e) { /* the web build keeps pinch zoom */ }
   const BASE = new URL(".", document.baseURI);
   let py = null, busy = Promise.resolve(), state = null;
 
