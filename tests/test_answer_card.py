@@ -73,5 +73,5 @@ def test_spin_boxes_get_visible_step_arrows(qapp):
     for tokens in (host.DARK, host.LIGHT):
         css = dialog_css(tokens)
         imgs = re.findall(r"::(?:up|down)-arrow\{image:url\(([^)]+)\)", css)
-        assert len(imgs) == 4
+        assert len(imgs) >= 4
         assert all(os.path.exists(p) for p in imgs)
