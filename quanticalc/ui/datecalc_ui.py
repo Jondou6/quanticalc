@@ -66,6 +66,8 @@ class _Tab(QWidget):
         self.out.setObjectName("calcResult")
         self.out.setWordWrap(True)
         self.out.setTextFormat(Qt.RichText)
+        from .calculators_ui import fit_answer
+        fit_answer(self.out)               # Dec 20: no band above it
         self.v.addWidget(self.out)
         self.v.addStretch(1)
         self._text = ""

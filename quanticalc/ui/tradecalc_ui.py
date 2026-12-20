@@ -680,12 +680,14 @@ class CardHome(QWidget):
     in QuantiSheet's own colours (theme.py), so the cards follow the app's
     dark and light themes (Dec 18)."""
 
-    def __init__(self, tab_titles, open_card):
+    def __init__(self, tab_titles, open_card, cards=None):
         super().__init__()
         self.setObjectName("calcHome")
         self.setAttribute(__import__("PySide6.QtCore", fromlist=["Qt"])
                           .Qt.WA_StyledBackground, True)
-        self.cards = calchome.cards(tab_titles)
+        # the dialog's own cards when it has them (Dec 20: QuantiCalc's
+        # More card says Date & Time on the desktop too, not only the web)
+        self.cards = cards if cards is not None else calchome.cards(tab_titles)
         self.open_card = open_card
         v = QVBoxLayout(self)
         v.setContentsMargins(18, 14, 18, 14)

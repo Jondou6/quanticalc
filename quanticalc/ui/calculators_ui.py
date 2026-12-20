@@ -58,11 +58,48 @@ def takeoff_groups(doc, types=("area", "length")):
     return out
 
 
+def fit_answer(label):
+    """The answer card hugs its text (Dec 20). A word-wrapped label's own
+    size hint is worked out at a narrow width, so it asks for more height
+    than the text needs at the card's real width; on Windows that spare
+    height showed as an empty band above the answer, because a label
+    centres its text up and down. The text now starts at the top, and the
+    hint is the height at the label's real width."""
+    try:
+        from PySide6.QtCore import Qt
+        label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+    except (ImportError, AttributeError, TypeError):
+        pass                       # the web build lays the card out itself
+
+
+def _fitted_hint(label, hint):
+    """`hint` with the height the text needs at the label's own width."""
+    try:
+        w = label.width()
+        if label.wordWrap() and w > 0 and label.isVisible():
+            h = label.heightForWidth(w)
+            if h > 0:
+                hint.setHeight(h)
+    except (AttributeError, TypeError):
+        pass
+    return hint
+
+
 class _ResultLabel(QLabel):
     """A tab's answer. In Metric (Dec 18) the older calculators' answers
     get each quantity's metric value beside it - display only, their math
     and wording stay as they were."""
     show_metric = False
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        fit_answer(self)
+
+    def sizeHint(self):                                   # noqa: N802
+        return _fitted_hint(self, super().sizeHint())
+
+    def minimumSizeHint(self):                            # noqa: N802
+        return _fitted_hint(self, super().minimumSizeHint())
 
     def setText(self, t):                                 # noqa: N802
         if self.show_metric:
@@ -1859,6 +1896,55 @@ def _chevron(t):
     return p.replace("\\", "/")
 
 
+def _arrow_png(color, up):
+    """A small arrow in `color`, drawn once into a temp file (a style
+    sheet needs an image file; PNG needs no image plugin in a build)."""
+    import os
+    import tempfile
+    path = os.path.join(tempfile.gettempdir(), "quanticalc-arrows",
+                        f"{'up' if up else 'down'}-{color.lstrip('#')}.png")
+    if os.path.exists(path):
+        return path.replace("\\", "/")
+    try:
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtGui import QColor, QImage, QPainter, QPolygonF
+        img = QImage(20, 12, QImage.Format_ARGB32)
+        img.fill(Qt.transparent)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(color))
+        pts = ([QPointF(3, 10), QPointF(17, 10), QPointF(10, 2)] if up else
+               [QPointF(3, 2), QPointF(17, 2), QPointF(10, 10)])
+        p.drawPolygon(QPolygonF(pts))
+        p.end()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if not img.save(path, "PNG"):
+            return None
+    except (ImportError, OSError, RuntimeError):
+        return None
+    return path.replace("\\", "/")
+
+
+def _spin_css(d, t):
+    """Step buttons and arrows for the spin boxes, in the theme."""
+    css = ""
+    for b in ("up", "down"):
+        arrow = _arrow_png(t["text"], b == "up")
+        corner = "top" if b == "up" else "bottom"
+        for w in ("QSpinBox", "QDoubleSpinBox"):
+            css += (f"{d}{w}::{b}-button{{subcontrol-origin:border;"
+                    f"subcontrol-position:{corner} right;width:20px;"
+                    f"background:{t['surface2']};border:none;"
+                    f"border-left:1px solid {t['border2']};"
+                    f"border-{corner}-right-radius:8px}}"
+                    f"{d}{w}::{b}-button:hover{{background:{t['raised']}}}")
+            if arrow:
+                css += (f"{d}{w}::{b}-arrow{{image:url({arrow});"
+                        "width:10px;height:6px}")
+    return css
+
+
 def dialog_css(t):
     """Every calculator's look from QuantiSheet's theme tokens (theme.py),
     so the window matches the rest of the app, dark or light (Dec 18)."""
@@ -1910,6 +1996,9 @@ def dialog_css(t):
         f"border-radius:8px;padding:4px 8px;color:{t['text']}}}"
         f"{d}QLineEdit:focus,{d}QDoubleSpinBox:focus,{d}QSpinBox:focus{{"
         f"border-color:{t['accent_text']}}}"
+        # Dec 20: the spin boxes' step buttons were dark squares with no
+        # arrows in the dark theme - drawn here in the theme's colours
+        + _spin_css(d, t) +
         # Dec 19: the Calculator card's keypad
         f"{d}QLineEdit#keypadDisplay{{background:{t['surface']};color:"
         f"{t['text']};border:1px solid {t['border2']};border-radius:10px;"
@@ -2018,7 +2107,7 @@ class CalculatorDialog(QDialog):
         self._top_bar(v, cu)
         self.home = None
         if not _headless():
-            self.home = tu.CardHome(self.titles, self.open_card)
+            self.home = tu.CardHome(self.titles, self.open_card, self.cards)
             v.addWidget(self.home, 1)
             try:
                 self.tabs.tabBar().hide()     # the switch box picks instead
