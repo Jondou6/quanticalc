@@ -58,11 +58,48 @@ def takeoff_groups(doc, types=("area", "length")):
     return out
 
 
+def fit_answer(label):
+    """The answer card hugs its text (Dec 20). A word-wrapped label's own
+    size hint is worked out at a narrow width, so it asks for more height
+    than the text needs at the card's real width; on Windows that spare
+    height showed as an empty band above the answer, because a label
+    centres its text up and down. The text now starts at the top, and the
+    hint is the height at the label's real width."""
+    try:
+        from PySide6.QtCore import Qt
+        label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+    except (ImportError, AttributeError, TypeError):
+        pass                       # the web build lays the card out itself
+
+
+def _fitted_hint(label, hint):
+    """`hint` with the height the text needs at the label's own width."""
+    try:
+        w = label.width()
+        if label.wordWrap() and w > 0 and label.isVisible():
+            h = label.heightForWidth(w)
+            if h > 0:
+                hint.setHeight(h)
+    except (AttributeError, TypeError):
+        pass
+    return hint
+
+
 class _ResultLabel(QLabel):
     """A tab's answer. In Metric (Dec 18) the older calculators' answers
     get each quantity's metric value beside it - display only, their math
     and wording stay as they were."""
     show_metric = False
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        fit_answer(self)
+
+    def sizeHint(self):                                   # noqa: N802
+        return _fitted_hint(self, super().sizeHint())
+
+    def minimumSizeHint(self):                            # noqa: N802
+        return _fitted_hint(self, super().minimumSizeHint())
 
     def setText(self, t):                                 # noqa: N802
         if self.show_metric:
