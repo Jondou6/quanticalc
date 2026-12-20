@@ -213,6 +213,7 @@ def gallons(gal, mode=IMPERIAL, dec=0):
 # Their math and wording stay as they were; in Metric their answer gets
 # the same quantities in metric units beside it (display only).
 _SHOW = [
+    (r"ft-lb", 1.3558179483314004, "N·m", 0),      # a moment, not a length
     (r"cubic yards \(CY\)|cubic yards|CY|cy", CY_M3, "m³", 2),
     (r"cu ft|CF|cf", CF_M3, "m³", 3),
     (r"sq ft|SF|sf", SF_M2, "m²", 1),

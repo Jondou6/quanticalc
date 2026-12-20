@@ -162,11 +162,11 @@ def parse_mix(text):
 
 # ----------------------------------------------------- framing & lumber
 def wood_wall(length_ft, height_ft, spacing_in=16, openings=0, corners=0,
-              opening_ft=3.0, per_opening=2, per_corner=2, top_plates=2,
+              opening_ft=3.0, per_opening=4, per_corner=2, top_plates=2,
               waste_pct=10.0):
     """A wood stud wall: studs at the spacing plus one for the end (the
-    same count rule as the Metal Studs tab), `per_opening` extra (king and
-    jack) and `per_corner` extra; one bottom plate and `top_plates` top
+    same count rule as the Metal Studs tab), `per_opening` extra (two kings
+    and two jacks, the Metal Studs tab's 4 too - Dec 20 review) and `per_corner` extra; one bottom plate and `top_plates` top
     plates; a doubled header over each opening, 6" longer than it.
     {studs, plate_lf, header_lf}"""
     L = _pos(length_ft, "wall length")

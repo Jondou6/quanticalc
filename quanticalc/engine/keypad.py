@@ -34,6 +34,43 @@ class CalcError(ValueError):
     """Something a person can fix: shown in place of the answer."""
 
 
+def _operand_start(s, i):
+    """Where the operand that ends just before s[i] starts: a bracketed
+    group (with the function name in front of it, if any), a number, a
+    constant or Ans. -1 when there's none."""
+    j = i
+    while j > 0 and s[j - 1] == " ":
+        j -= 1
+    if j > 0 and s[j - 1] == ")":
+        depth, k = 0, j - 1
+        while k >= 0:
+            if s[k] == ")":
+                depth += 1
+            elif s[k] == "(":
+                depth -= 1
+                if depth == 0:
+                    break
+            k -= 1
+        if k < 0:
+            return -1
+        m = re.search(r"[A-Za-z_][A-Za-z_0-9]*$", s[:k])
+        return m.start() if m else k
+    m = re.search(r"(\d+(?:\.\d*)?(?:E[+-]?\d+)?|\.\d+|pi|tau|e|ans)$", s[:j])
+    return m.start() if m else -1
+
+
+def _postfix(s, sym, fname):
+    """x! -> fact(x), (2+3)! -> fact((2+3)); the same for % -> pct()."""
+    while True:
+        i = s.find(sym)
+        if i < 0:
+            return s
+        start = _operand_start(s, i)
+        if start < 0:
+            raise CalcError("Check the expression - something's missing.")
+        s = s[:start] + f"{fname}(" + s[start:i].rstrip() + ")" + s[i + 1:]
+
+
 def _normalize(expr):
     """The keypad's symbols as Python: × ÷ − → * / -, ^ → **, π → pi,
     √x → sqrt(x), x² → sq(x), x! → fact(x), 3(4) and 2π → 3*(4), 2*π."""
@@ -49,7 +86,9 @@ def _normalize(expr):
     s = re.sub(r"√\s*\(", "sqrt(", s)
     s = re.sub(r"√\s*(\d+(?:\.\d*)?|\.\d+|pi|e|ans)", r"sqrt(\1)", s)
     s = re.sub(r"∛\s*\(", "cbrt(", s)
-    s = re.sub(r"(\d+(?:\.\d*)?|\.\d+|\)|pi|e|ans)\s*!", r"fact(\1)", s)
+    # 007 is 7 (Python won't read a leading zero), but 0.5 stays 0.5
+    s = re.sub(r"(?<![\d.E])0+(?=\d)", "", s)
+    s = _postfix(s, "!", "fact")
     s = s.replace("^", "**")
     # implicit multiplication: 2pi, 3(4), (2)(3), 2sin(30), )2
     names = "|".join(sorted(list(FUNCTIONS) + list(CONSTANTS) + ["ans"],
@@ -65,7 +104,7 @@ def _normalize(expr):
 
 def _percent(s):
     """b% → pct(b); the evaluator makes a + b% a + a·b/100."""
-    return re.sub(r"(\d+(?:\.\d*)?|\.\d+|pi|ans)\s*%", r"pct(\1)", s)
+    return _postfix(s, "%", "pct")
 
 
 def _is_pct(n):
@@ -203,8 +242,8 @@ class _Eval:
         raise CalcError("Check the expression - something's missing.")
 
 
-def fmt(v, digits=12):
-    """A number the way a calculator shows it: up to 12 significant
+def fmt(v, digits=15):
+    """A number the way a calculator shows it: up to 15 significant
     digits, thousands separators, scientific notation when it's huge or
     tiny, and no -0 or 0.30000000000000004."""
     if v != v:
@@ -262,6 +301,21 @@ SCI_KEYS = [["sin", "cos", "tan", "(", ")"],
 LABELS = {"asin": "sin⁻¹", "acos": "cos⁻¹", "atan": "tan⁻¹", "pi": "π",
           "sq": "x²", "pow": "xʸ", "sqrt": "√", "cbrt": "∛", "fact": "x!",
           "tenx": "10ˣ", "inv": "1/x", "ans": "Ans"}
+def _key_operand_start(e):
+    """Where the number, π, Ans or bracketed group at the end of the
+    display starts (for √ pressed after a number)."""
+    if e.endswith(")"):
+        depth = 0
+        for k in range(len(e) - 1, -1, -1):
+            depth += {")": 1, "(": -1}.get(e[k], 0)
+            if depth == 0:
+                m = re.search(r"(sin⁻¹|cos⁻¹|tan⁻¹|[a-z]+|√|∛)$", e[:k])
+                return m.start() if m else k
+        return 0
+    m = re.search(r"(\d[\d,]*\.?\d*|\.\d+|π|Ans)$", e)
+    return m.start() if m else len(e)
+
+
 _LAST_NUM = re.compile(r"(\d[\d,]*\.?\d*|\.\d+)$")
 
 
@@ -272,12 +326,13 @@ class Keypad:
     def __init__(self, angle=DEG):
         self.expr = ""
         self.ans = 0.0
+        self.expr_ans = 0.0        # what Ans means in the expression shown
         self.angle = angle
         self.done = False          # = was the last key
         self.history = []          # (expr, value), newest first
 
     def state(self):
-        r = evaluate(self.expr, self.angle, self.ans)
+        r = evaluate(self.expr, self.angle, self.expr_ans)
         return {"expr": self.expr or "0", "value": r["value"],
                 "error": r["error"], "done": self.done, "angle": self.angle,
                 "history": self.history[:10],
@@ -285,13 +340,24 @@ class Keypad:
                 r["error"] is None else ""}
 
     def _answer_text(self):
-        return fmt(self.ans).replace(",", "") if self.ans else "0"
+        """The last answer to carry on from: its shown digits when they are
+        the whole answer (2+3 = 5), else Ans, which keeps every digit (1/3
+        = then x3 is 1, not 0.999999999999)."""
+        if not self.ans:
+            return "0"
+        shown = fmt(self.ans).replace(",", "")
+        try:
+            exact = float(shown) == self.ans
+        except ValueError:
+            exact = False
+        return shown if exact else "Ans"
 
     def press(self, key):
         k = str(key)
         e = self.expr
         if k == "AC":
             self.expr, self.done = "", False
+            self.expr_ans = self.ans
             return self.state()
         if k in ("deg", "rad"):
             self.angle = k
@@ -299,6 +365,7 @@ class Keypad:
         if k == "⌫":
             if self.done:
                 self.expr, self.done = "", False
+                self.expr_ans = self.ans
                 return self.state()
             for tok in sorted(list(FUNC_KEYS.values()) + ["Ans", "π"],
                               key=len, reverse=True):
@@ -311,7 +378,7 @@ class Keypad:
             e = e.rstrip("+−×÷^")              # 3 + = is 3
             e += ")" * max(0, e.count("(") - e.count(")"))   # sin(30 → sin(30)
             self.expr = e
-            r = evaluate(e, self.angle, self.ans)
+            r = evaluate(e, self.angle, self.expr_ans)
             if e and r["error"] is None:
                 self.history.insert(0, (e, r["value"]))
                 del self.history[20:]
@@ -322,6 +389,7 @@ class Keypad:
         # starts a new calculation
         if self.done:
             self.done = False
+            self.expr_ans = self.ans
             if k in OPS or k in ("%", "pow", "sq", "fact", "inv"):
                 e = self._answer_text()
             else:
@@ -351,6 +419,11 @@ class Keypad:
                 self.expr = e + "(−"
         elif k in ("%", "(", ")"):
             self.expr = e + k
+        elif k in ("sqrt", "cbrt") and e and (e[-1].isdigit() or e[-1] in ")π"
+                                             or e.endswith("Ans")):
+            # 9 then √ is √(9), as on a desk calculator (x² goes after too)
+            start = _key_operand_start(e)
+            self.expr = e[:start] + FUNC_KEYS[k] + e[start:] + ")"
         elif k in FUNC_KEYS:
             if e and (e[-1].isdigit() or e.endswith((")", "π", "Ans"))):
                 e += "×"
@@ -367,7 +440,9 @@ class Keypad:
         elif k == "sq":
             self.expr = e + "²"
         elif k == "pow":
-            self.expr = e + "^"
+            if e.endswith(OPS):
+                e = e[:-1]                       # change the operator
+            self.expr = (e or "0") + "^"
         elif k == "fact":
             self.expr = e + "!"
         elif k == "tenx":

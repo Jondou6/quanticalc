@@ -41,6 +41,21 @@ AMPS_75 = {
                  "4/0": 180, "250": 205, "300": 230, "350": 250, "400": 270,
                  "500": 310, "600": 340, "750": 385}}
 
+# Table 310.16, 60 C column (TW, UF; and what 110.14(C)(1)(a) holds
+# terminations of circuits of 100 A or less, or 14 to 1 AWG, to)
+AMPS_60 = {
+    "copper": {"14": 15, "12": 20, "10": 30, "8": 40, "6": 55, "4": 70,
+               "3": 85, "2": 95, "1": 110, "1/0": 125, "2/0": 145,
+               "3/0": 165, "4/0": 195, "250": 215, "300": 240, "350": 260,
+               "400": 280, "500": 320, "600": 350, "750": 400},
+    "aluminum": {"12": 15, "10": 25, "8": 35, "6": 40, "4": 55, "3": 65,
+                 "2": 75, "1": 85, "1/0": 100, "2/0": 115, "3/0": 130,
+                 "4/0": 150, "250": 170, "300": 195, "350": 210, "400": 225,
+                 "500": 260, "600": 285, "750": 320}}
+TERMINALS = ("auto", "60", "75")
+CONTINUOUS = 1.25              # 210.19(A)(1), 215.2(A)(1): 125% of a
+#                                continuous load
+
 # 240.4(D): small conductors' overcurrent limit
 SMALL_LIMIT = {"copper": {"14": 15, "12": 20, "10": 30},
                "aluminum": {"12": 15, "10": 25}}
@@ -95,20 +110,37 @@ def _metal(metal):
     raise ValueError("metal: copper or aluminum")
 
 
-def ampacity(size, metal="copper"):
-    """What a conductor may carry: the 75 C ampacity, held to 240.4(D)
-    for the small sizes. None when there's no such size in that metal."""
+def temp_column(size, amps=0.0, terminals="auto"):
+    """60 or 75: the Table 310.16 column the terminations allow.
+    "auto" follows 110.14(C)(1): 60 C for a circuit of 100 A or less or a
+    14 to 1 AWG conductor, else 75 C. "75" when the equipment is listed
+    for 75 C terminations (most is), "60" to force the 60 C column."""
+    t = str(terminals)
+    if t not in TERMINALS:
+        raise ValueError("terminals: auto, 60 or 75")
+    if t != "auto":
+        return int(t)
+    small = str(size) in SIZES[:SIZES.index("1") + 1]
+    return 60 if small or float(amps) <= 100 else 75
+
+
+def ampacity(size, metal="copper", temp=75):
+    """What a conductor may carry: the 75 C (or 60 C) ampacity, held to
+    240.4(D) for the small sizes. None when there's no such size in that
+    metal."""
     metal = _metal(metal)
-    a = AMPS_75[metal].get(str(size))
+    a = (AMPS_60 if int(temp) == 60 else AMPS_75)[metal].get(str(size))
     if a is None:
         return None
     return min(a, SMALL_LIMIT[metal].get(str(size), a))
 
 
-def voltage_drop(size, metal, amps, length_ft, volts, phase=1, sets=1):
+def voltage_drop(size, metal, amps, length_ft, volts, phase=1, sets=1,
+                 terminals="auto"):
     """Voltage drop over a one-way run: VD = M x K x I x L / (CM x sets),
     M = 2 (single phase) or 1.732 (three phase). Returns {volts, pct,
-    at_load, ampacity, ok_ampacity}."""
+    at_load, ampacity, ok_ampacity, temp_c}; the ampacity is from the
+    column temp_column() picks for `terminals`."""
     size = str(size)
     if size not in CMIL:
         raise ValueError(f"size: {size} isn't a wire size")
@@ -118,35 +150,45 @@ def voltage_drop(size, metal, amps, length_ft, volts, phase=1, sets=1):
     v = _pos(volts, "volts")
     n = int(_pos(sets, "parallel sets"))
     vd = _phase_mult(phase) * K[metal] * i * L / (CMIL[size] * n)
-    amp = ampacity(size, metal)
+    tc = temp_column(size, i, terminals)      # the circuit's amps, not a set's
+    amp = ampacity(size, metal, tc)
     return {"volts": vd, "pct": vd / v * 100, "at_load": v - vd,
-            "ampacity": (amp or 0) * n,
+            "ampacity": (amp or 0) * n, "temp_c": tc,
             "ok_ampacity": amp is not None and amp * n >= i}
 
 
 def wire_for_load(amps, length_ft, volts, phase=1, metal="copper",
-                  max_drop_pct=3.0):
-    """The smallest wire that carries the load (75 C) and keeps the drop
-    at or under max_drop_pct. {size, by ('ampacity' or 'voltage drop'),
-    drop: voltage_drop(...), smallest_for_amps} or ValueError when even
-    750 kcmil won't do (run parallel sets)."""
+                  max_drop_pct=3.0, terminals="auto", continuous=False):
+    """The smallest wire that carries the load and keeps the drop at or
+    under max_drop_pct. The ampacity column follows `terminals` (see
+    temp_column: 60 C up to 100 A unless the equipment is listed for
+    75 C); a `continuous` load is sized at 125%. {size, by ('ampacity' or
+    'voltage drop'), drop: voltage_drop(...), smallest_for_amps,
+    design_amps, temp_c} or ValueError when even 750 kcmil won't do (run
+    parallel sets)."""
     metal = _metal(metal)
     i = _pos(amps, "amps")
+    need = i * (CONTINUOUS if continuous else 1.0)
     limit = _pos(max_drop_pct, "allowed drop")
     by_amps = None
     for s in SIZES:
-        a = ampacity(s, metal)
-        if a is not None and a >= i:
+        a = ampacity(s, metal, temp_column(s, need, terminals))
+        if a is not None and a >= need:
             by_amps = s
             break
     if by_amps is None:
-        raise ValueError(f"{i:g} A is more than one 750 kcmil {metal} "
+        raise ValueError(f"{need:g} A is more than one 750 kcmil {metal} "
                          "conductor carries: run parallel sets")
     for s in SIZES[SIZES.index(by_amps):]:
-        d = voltage_drop(s, metal, i, length_ft, volts, phase)
+        d = voltage_drop(s, metal, i, length_ft, volts, phase,
+                         terminals=terminals)
         if d["pct"] <= limit + 1e-9:
+            tc = temp_column(s, need, terminals)
+            d["temp_c"] = tc
+            d["ampacity"] = ampacity(s, metal, tc) or 0
             return {"size": s, "by": "ampacity" if s == by_amps else
-                    "voltage drop", "drop": d, "smallest_for_amps": by_amps}
+                    "voltage drop", "drop": d, "smallest_for_amps": by_amps,
+                    "design_amps": need, "temp_c": tc}
     raise ValueError(f"No single conductor keeps the drop under {limit:g}% "
                      f"over {float(length_ft):g} ft: run parallel sets or "
                      "raise the voltage")
@@ -196,11 +238,18 @@ DUCT_GAUGES = ((12, 26, 0.906), (30, 24, 1.156), (54, 22, 1.406),
                (84, 20, 1.656), (9999, 18, 2.156))
 
 
-def duct_gauge(larger_in):
-    for limit, ga, lb in DUCT_GAUGES:
+# round (spiral or longitudinal seam) duct, low pressure: lighter than
+# rectangular at the same size - typical SMACNA gauges by diameter
+ROUND_DUCT_GAUGES = ((14, 26, 0.906), (26, 24, 1.156), (36, 22, 1.406),
+                     (50, 20, 1.656), (9999, 18, 2.156))
+
+
+def duct_gauge(larger_in, shape="rect"):
+    table = ROUND_DUCT_GAUGES if shape == "round" else DUCT_GAUGES
+    for limit, ga, lb in table:
         if larger_in <= limit:
             return ga, lb
-    return DUCT_GAUGES[-1][1:]
+    return table[-1][1:]
 
 
 def duct(w_in, h_in, length_ft, shape="rect", seams_pct=15.0,
@@ -217,7 +266,7 @@ def duct(w_in, h_in, length_ft, shape="rect", seams_pct=15.0,
         H = _pos(h_in, "height")
         per = 2 * (W + H) / 12
         big = max(W, H)
-    ga, lbsf = duct_gauge(big)
+    ga, lbsf = duct_gauge(big, shape)
     sf = per * L * (1 + _pos(seams_pct, "seams", True) / 100)
     joint = _pos(joint_ft, "joint spacing")
     return {"perimeter_ft": per, "sf": sf, "lb": sf * lbsf, "gauge": ga,
