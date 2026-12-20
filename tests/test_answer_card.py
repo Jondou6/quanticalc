@@ -49,3 +49,29 @@ def test_date_calculator_answer_starts_at_the_top(qapp):
     lab = QLabel("x")
     fit_answer(lab)
     assert lab.alignment() & Qt.AlignTop
+
+
+def test_quanticalc_home_more_card_says_date_and_time(qapp):
+    """Dec 20: the desktop card home showed 'sheathing, traced grades' on
+    QuantiCalc's More card though those need a PDF (the web was right)."""
+    from quanticalc.ui import host
+    from quanticalc.ui.calculators_ui import CalculatorDialog
+    assert not host.current.has_drawings          # standalone defaults
+    d = CalculatorDialog(None, None)
+    more = [c for c in d.home.cards if c["key"] == "more"][0]
+    assert more["subtitle"] == "Date and time"
+    assert d.home.cards is d.cards
+
+
+def test_spin_boxes_get_visible_step_arrows(qapp):
+    """Dec 20: the dark theme drew the spin boxes' step buttons as dark
+    squares with no arrows."""
+    import os
+    import re
+    from quanticalc.ui import host
+    from quanticalc.ui.calculators_ui import dialog_css
+    for tokens in (host.DARK, host.LIGHT):
+        css = dialog_css(tokens)
+        imgs = re.findall(r"::(?:up|down)-arrow\{image:url\(([^)]+)\)", css)
+        assert len(imgs) == 4
+        assert all(os.path.exists(p) for p in imgs)

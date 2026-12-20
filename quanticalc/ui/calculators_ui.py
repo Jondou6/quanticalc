@@ -1896,6 +1896,55 @@ def _chevron(t):
     return p.replace("\\", "/")
 
 
+def _arrow_png(color, up):
+    """A small arrow in `color`, drawn once into a temp file (a style
+    sheet needs an image file; PNG needs no image plugin in a build)."""
+    import os
+    import tempfile
+    path = os.path.join(tempfile.gettempdir(), "quanticalc-arrows",
+                        f"{'up' if up else 'down'}-{color.lstrip('#')}.png")
+    if os.path.exists(path):
+        return path.replace("\\", "/")
+    try:
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtGui import QColor, QImage, QPainter, QPolygonF
+        img = QImage(20, 12, QImage.Format_ARGB32)
+        img.fill(Qt.transparent)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(color))
+        pts = ([QPointF(3, 10), QPointF(17, 10), QPointF(10, 2)] if up else
+               [QPointF(3, 2), QPointF(17, 2), QPointF(10, 10)])
+        p.drawPolygon(QPolygonF(pts))
+        p.end()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if not img.save(path, "PNG"):
+            return None
+    except (ImportError, OSError, RuntimeError):
+        return None
+    return path.replace("\\", "/")
+
+
+def _spin_css(d, t):
+    """Step buttons and arrows for the spin boxes, in the theme."""
+    css = ""
+    for b in ("up", "down"):
+        arrow = _arrow_png(t["text"], b == "up")
+        corner = "top" if b == "up" else "bottom"
+        for w in ("QSpinBox", "QDoubleSpinBox"):
+            css += (f"{d}{w}::{b}-button{{subcontrol-origin:border;"
+                    f"subcontrol-position:{corner} right;width:20px;"
+                    f"background:{t['surface2']};border:none;"
+                    f"border-left:1px solid {t['border2']};"
+                    f"border-{corner}-right-radius:8px}}"
+                    f"{d}{w}::{b}-button:hover{{background:{t['raised']}}}")
+            if arrow:
+                css += (f"{d}{w}::{b}-arrow{{image:url({arrow});"
+                        "width:10px;height:6px}")
+    return css
+
+
 def dialog_css(t):
     """Every calculator's look from QuantiSheet's theme tokens (theme.py),
     so the window matches the rest of the app, dark or light (Dec 18)."""
@@ -1947,6 +1996,9 @@ def dialog_css(t):
         f"border-radius:8px;padding:4px 8px;color:{t['text']}}}"
         f"{d}QLineEdit:focus,{d}QDoubleSpinBox:focus,{d}QSpinBox:focus{{"
         f"border-color:{t['accent_text']}}}"
+        # Dec 20: the spin boxes' step buttons were dark squares with no
+        # arrows in the dark theme - drawn here in the theme's colours
+        + _spin_css(d, t) +
         # Dec 19: the Calculator card's keypad
         f"{d}QLineEdit#keypadDisplay{{background:{t['surface']};color:"
         f"{t['text']};border:1px solid {t['border2']};border-radius:10px;"
@@ -2055,7 +2107,7 @@ class CalculatorDialog(QDialog):
         self._top_bar(v, cu)
         self.home = None
         if not _headless():
-            self.home = tu.CardHome(self.titles, self.open_card)
+            self.home = tu.CardHome(self.titles, self.open_card, self.cards)
             v.addWidget(self.home, 1)
             try:
                 self.tabs.tabBar().hide()     # the switch box picks instead
