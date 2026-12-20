@@ -150,7 +150,7 @@ def voltage_drop(size, metal, amps, length_ft, volts, phase=1, sets=1,
     v = _pos(volts, "volts")
     n = int(_pos(sets, "parallel sets"))
     vd = _phase_mult(phase) * K[metal] * i * L / (CMIL[size] * n)
-    tc = temp_column(size, i / n, terminals)
+    tc = temp_column(size, i, terminals)      # the circuit's amps, not a set's
     amp = ampacity(size, metal, tc)
     return {"volts": vd, "pct": vd / v * 100, "at_load": v - vd,
             "ampacity": (amp or 0) * n, "temp_c": tc,

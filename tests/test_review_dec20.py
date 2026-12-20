@@ -64,6 +64,9 @@ def test_wire_for_load_uses_60c_up_to_100a():
 def test_voltage_drop_reports_its_column():
     assert mep.voltage_drop("6", "cu", 60, 10, 240)["ok_ampacity"] is False
     assert mep.voltage_drop("6", "cu", 60, 10, 240, terminals="75")["ok_ampacity"]
+    # a 200 A circuit in two sets of 4/0 Al: 75 C (the circuit is over 100 A)
+    t = mep.voltage_drop("4/0", "aluminum", 200, 300, 480, 3, sets=2)
+    assert t["temp_c"] == 75 and t["ampacity"] == 360
 
 
 def test_mortar_sand_defaults():
