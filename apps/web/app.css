@@ -11,14 +11,14 @@ body{min-height:100vh;display:flex;flex-direction:column;padding:env(safe-area-i
 .bar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
 .brand img{border-radius:6px}
-.back{white-space:nowrap;border:0;background:none;color:var(--acc-text);font:600 15px inherit;padding:6px 4px;cursor:pointer}
+.back{white-space:nowrap;border:0;background:none;color:var(--acc-text);font-family:inherit;font-weight:600;font-size:15px;padding:6px 4px;cursor:pointer}
 .units{margin-left:auto;display:inline-flex;border:1px solid var(--line2);border-radius:18px;padding:2px;gap:2px}
 .units button{border:0;background:none;color:var(--muted);font:600 13px system-ui,sans-serif;padding:5px 12px;border-radius:16px;cursor:pointer}
 .units button.on{background:var(--acc);color:#fff;font-weight:700}
 main{flex:1;width:min(760px,100%);margin:0 auto;padding:18px 16px 28px}
 h1{margin:4px 0 2px;font-size:26px}
 .sub{margin:0 0 14px;color:var(--muted)}
-#search{width:100%;height:46px;padding:0 14px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--text);font:15px inherit;margin-bottom:14px}
+#search{width:100%;height:46px;padding:0 14px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--text);font-family:inherit;font-size:16px;margin-bottom:14px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .card{display:flex;align-items:center;gap:14px;text-align:left;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);cursor:pointer;font:inherit;transition:transform .12s,box-shadow .12s,border-color .12s}
 .card:hover,.card:focus-visible{border-color:var(--acc);box-shadow:0 10px 30px var(--shadow);transform:translateY(-2px);outline:none}
@@ -36,7 +36,7 @@ h1{margin:4px 0 2px;font-size:26px}
 .rows .full{grid-column:1/-1}
 .rows .note{font-size:13px;color:var(--muted)}
 .rows .grp{font-weight:700;margin-top:8px}
-.rows input,.rows select,.rows textarea{width:100%;min-width:0;height:42px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card2);color:var(--text);font:16px inherit}
+.rows input,.rows select,.rows textarea{width:100%;min-width:0;height:42px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card2);color:var(--text);font-family:inherit;font-size:16px}
 .rows input:focus,.rows select:focus,.rows textarea:focus,#search:focus{outline:none;border-color:var(--acc-text);box-shadow:0 0 0 3px rgba(61,187,169,.25)}
 .rows textarea{height:auto;min-height:120px;padding:8px 10px;font:14px ui-monospace,monospace}
 .rows input[type=checkbox]{width:auto;height:auto}
@@ -91,3 +91,7 @@ h1{margin:4px 0 2px;font-size:26px}
 .khist div{display:flex;justify-content:space-between;gap:12px;padding:6px 2px;border-top:1px solid var(--line);cursor:pointer}
 .khist div b{color:var(--text);font-weight:600}
 @media (max-width:380px){.kgrid button{height:56px}.kgrid.sci button{height:44px;font-size:14px}}
+/* iPhone zooms the page in on any text box under 16px and leaves it zoomed
+   (Dec 20: Concrete "blew up"). The old shorthand (16px plus inherit) was not valid CSS,
+   so boxes fell back to 13px. Every box stays at 16px or more. */
+input,select,textarea{font-size:max(16px,1em)}
