@@ -25,8 +25,8 @@ quanticalc/
 apps/desktop/  QuantiCalc for Windows, Mac and Linux
 apps/web/      the web page (and the phone apps' contents)
 tools/build_web.py   builds dist/web (fetches Pyodide 0.29.5, checks its sha256)
-tools/site_calculators/  the free calculator pages on quantisheet.com/tools/
-            (the engine's math ported to calc.js, checked against it in tests)
+tools/site_calculators/  the calculator example pages on quantisheet.com/tools/
+            (worked examples only, computed by the engine at build time)
 tests/
 ```
 
