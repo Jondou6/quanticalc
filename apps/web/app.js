@@ -17,6 +17,11 @@
     }
   } catch (e) { /* the web build keeps pinch zoom */ }
   const BASE = new URL(".", document.baseURI);
+  // A site that embeds the calculators (QuantiOps' /tools/calculators/) can
+  // load Pyodide from a CDN and name itself: <html data-pyodide="..." data-brand="...">
+  const HTML = document.documentElement.dataset;
+  const PYODIDE = HTML.pyodide ? new URL(HTML.pyodide, BASE).href : new URL("pyodide/", BASE).href;
+  const BRAND = HTML.brand || "QuantiCalc";
   let py = null, busy = Promise.resolve(), state = null;
 
   function say(t) { $("say").textContent = t; }
@@ -53,9 +58,9 @@
   async function start() {
     say("Loading the calculators…");
     const s = document.createElement("script");
-    s.src = new URL("pyodide/pyodide.js", BASE).href;
+    s.src = PYODIDE + "pyodide.js";
     await new Promise((ok, no) => { s.onload = ok; s.onerror = () => no(new Error("Couldn't load the calculators - check your connection and reload.")); document.head.appendChild(s); });
-    py = await window.loadPyodide({ indexURL: new URL("pyodide/", BASE).href });
+    py = await window.loadPyodide({ indexURL: PYODIDE });
     const zip = await (await fetch(new URL("py/quanticalc.zip?v=" + VERSION, BASE).href)).arrayBuffer();
     py.FS.mkdirTree("/qc");
     py.unpackArchive(zip, "zip", { extractDir: "/qc" });
@@ -141,7 +146,7 @@
     }
     $("result").innerHTML = safeHtml(st.result);
     drawRows($("rows"), st.rows);
-    document.title = st.tabs[st.tab] + " - QuantiCalc";
+    document.title = st.tabs[st.tab] + " - " + BRAND;
   }
 
   // the Date and Time Calculators (the More card) answer through more_set
@@ -152,7 +157,7 @@
     $("chips").appendChild(h);
     $("result").innerHTML = safeHtml(st.result);
     drawRows($("rows"), st.rows);
-    document.title = st.title + " - QuantiCalc";
+    document.title = st.title + " - " + BRAND;
   }
 
   // ---- the Calculator card: keys drawn here, every press worked out by
@@ -197,7 +202,7 @@
       d.addEventListener("click", () => call("keypad_set", { expr: e }).then(draw));
       h.appendChild(d);
     }
-    document.title = "Calculator - QuantiCalc";
+    document.title = "Calculator - " + BRAND;
   }
   function press(k) { return call("keypad_press", { key: k }).then(draw); }
   function openKeypad() { call("keypad_open").then((st) => { draw(st); window.scrollTo(0, 0); }); }
@@ -397,8 +402,9 @@
     }
     $("about").showModal();
   }
-  $("aboutBtn").addEventListener("click", about);
-  if ("serviceWorker" in navigator && location.protocol === "https:") {
+  if ($("aboutBtn")) $("aboutBtn").addEventListener("click", about);
+  // an embedding site keeps its own offline rules: data-sw="off"
+  if ("serviceWorker" in navigator && location.protocol === "https:" && HTML.sw !== "off") {
     navigator.serviceWorker.register("sw.js").catch(() => null);
   }
   start().catch((e) => { $("loading").hidden = true; fail(e); });

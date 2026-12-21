@@ -96,6 +96,34 @@ def build(out):
     print(f"QuantiCalc {__version__} web build: {out} ({total / 1e6:.1f} MB)")
 
 
+PYODIDE_CDN = f"https://cdn.jsdelivr.net/npm/pyodide@{PYODIDE_VERSION}/"
+
+
+def embed(out):
+    """The calculators for another site to host on its own page (QuantiOps'
+    /tools/calculators/): app.js, app.css and py/quanticalc.zip, plus
+    EMBED.txt with the version and the Pyodide address to put on the page's
+    <html data-pyodide="...">. No index.html, icons, service worker or
+    Pyodide files: the host page supplies its own header and footer, and
+    Pyodide comes from its CDN."""
+    os.makedirs(os.path.join(out, "py"), exist_ok=True)
+    web = os.path.join(ROOT, "apps", "web")
+    for name in ("app.js", "app.css"):
+        shutil.copyfile(os.path.join(web, name), os.path.join(out, name))
+    package_zip(os.path.join(out, "py", "quanticalc.zip"))
+    with open(os.path.join(out, "EMBED.txt"), "w", encoding="utf-8") as f:
+        f.write(f"quanticalc {__version__}\npyodide {PYODIDE_CDN}\n"
+                "Made by tools/build_web.py --embed in Jondou6/quanticalc. "
+                "Don't edit these files here: rebuild them.\n")
+    print(f"QuantiCalc {__version__} embed: {out} (Pyodide from {PYODIDE_CDN})")
+
+
 if __name__ == "__main__":
-    build(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else
-                          os.path.join(ROOT, "dist", "web")))
+    args = sys.argv[1:]
+    if args[:1] == ["--embed"]:
+        if len(args) < 2:
+            raise SystemExit("usage: build_web.py --embed OUT_DIR")
+        embed(os.path.abspath(args[1]))
+    else:
+        build(os.path.abspath(args[0] if args else
+                              os.path.join(ROOT, "dist", "web")))
