@@ -1,0 +1,150 @@
+/* Free calculator pages (quantisheet.com/tools/). Sits on css/site.css and
+   uses its colors. Text boxes are 16px or more so iPhone doesn't zoom. */
+
+.band.calc-hero { padding: 8px 0 56px; }
+@media (max-width: 420px) { .band.calc-hero { padding: 0 0 40px; } }
+.calc-hero h1 { font-size: clamp(34px, 5vw, 60px); }
+.calc-hero .lede { max-width: 760px; margin-top: 14px; }
+
+.calc {
+  display: grid;
+  gap: 24px;
+  margin: 28px 0 8px;
+}
+@media (min-width: 900px) {
+  .calc { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); align-items: start; }
+  .calc-results { position: sticky; top: 16px; }
+}
+
+.calc-form, .calc-results {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 22px;
+}
+.calc-form fieldset { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; }
+.calc-form legend, .calc-label {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  margin-bottom: 8px;
+  padding: 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field label { font-size: 14px; color: var(--muted); }
+.field[hidden], .fields [hidden] { display: none; }
+.calc-form input[type="text"], .calc-form input[type="number"], .calc-form select {
+  font: inherit;
+  font-size: 17px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--mist);
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 10px;
+}
+.calc-form input:focus, .calc-form select:focus { outline: 2px solid var(--red); outline-offset: 1px; background: #fff; }
+.calc-form input[type="file"] { font-size: 16px; max-width: 100%; }
+
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 980px;
+  font-size: 15px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.seg input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+.seg input:focus-visible + span { outline: 2px solid var(--red); outline-offset: 2px; }
+
+.check { display: flex; align-items: center; gap: 10px; font-size: 15px; min-height: 44px; }
+.check input { width: 22px; height: 22px; accent-color: var(--red); }
+
+.calc-results { background: var(--ash); border-color: transparent; }
+.calc-results .big-label { font-size: 15px; color: var(--muted); margin: 0; }
+.calc-results .big {
+  font-size: clamp(38px, 5vw, 54px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  margin: 4px 0 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.calc-results .big small { font-size: 0.42em; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.calc-results dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 0; font-size: 16px; }
+.calc-results dt { color: var(--muted); }
+.calc-results dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.calc-results .verdict { font-weight: 600; margin: 0 0 12px; color: #1f6d33; }
+.calc-results.is-over .verdict, .is-over > .verdict { color: var(--red); }
+.calc-results.is-empty .big, .calc-results.is-empty dl, .is-empty > dl, .is-empty > .verdict { opacity: 0.35; }
+.calc-error { margin: 0 0 12px; color: var(--red); font-weight: 600; font-size: 15px; }
+.calc-error[hidden] { display: none; }
+.calc-note { font-size: 14px; color: var(--muted); margin: 14px 0 0; }
+.scale-part + .scale-part { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+
+.wire-rows { display: grid; gap: 10px; }
+.wire-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.btn-ghost {
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 980px;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.btn-ghost:hover { border-color: var(--ink); }
+.btn-x { min-width: 44px; padding: 8px; }
+.add-row { margin-top: 12px; }
+
+.pdf-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  margin: 26px 0 0;
+  padding: 18px 22px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: #f5f5f7;
+}
+.pdf-cta p { margin: 0; font-size: 18px; color: #f5f5f7; flex: 1 1 280px; }
+.pdf-cta a.cta { flex: 0 0 auto; }
+
+.tool-list { display: grid; gap: 16px; margin-top: 24px; padding: 0; list-style: none; }
+@media (min-width: 760px) { .tool-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tool-list li { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
+.tool-list h2, .tool-list h3 { font-size: 22px; letter-spacing: -0.01em; }
+.tool-list p { margin: 8px 0 0; color: var(--body); font-size: 16px; }
+.tool-list a { text-decoration: none; }
+.tool-list a:hover h3, .tool-list a:hover h2 { text-decoration: underline; }
+
+.table-wrap { overflow-x: auto; }
+.conv { border-collapse: collapse; font-size: 16px; margin: 12px 0; min-width: 280px; }
+.conv th, .conv td { padding: 8px 14px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.conv th:first-child, .conv td:first-child { text-align: left; }
+.formula { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 16px; overflow-x: auto; }
+
+@media (max-width: 420px) {
+  .calc-form, .calc-results { padding: 18px 16px; }
+  .wire-row { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) auto; }
+}
+.field > span { font-size: 14px; color: var(--muted); }
+.prose h2 { font-size: clamp(26px, 3vw, 36px); margin: 36px 0 10px; }
+.prose h2:first-child { margin-top: 0; }
+.prose .formula { margin: 14px 0; }
