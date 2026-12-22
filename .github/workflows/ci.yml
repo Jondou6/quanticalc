@@ -40,6 +40,10 @@ jobs:
           path: .cache
           key: pyodide-0.29.5
       - run: python tools/build_web.py dist/web
+      - name: The app build still has the calculators
+        run: |
+          python tools/build_web.py --app "$RUNNER_TEMP/app"
+          test -s "$RUNNER_TEMP/app/py/quanticalc.zip" -a -s "$RUNNER_TEMP/app/pyodide/pyodide.asm.wasm"
       - uses: actions/upload-artifact@v4
         with:
           name: quanticalc-web
@@ -163,7 +167,7 @@ jobs:
           key: pyodide-0.29.5
       - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
       - run: npm ci
-      - run: python3 ../../tools/build_web.py www
+      - run: python3 ../../tools/build_web.py --app www
       - run: npx cap sync android
       - name: The Play upload key
         if: env.HAS_KEY == 'true'
@@ -226,7 +230,7 @@ jobs:
           echo "iOS SDK $SDK"
           [ "${SDK%%.*}" -ge 27 ] || { echo "::error::iOS SDK $SDK is older than 27"; exit 1; }
       - run: npm ci
-      - run: python3 ../../tools/build_web.py www
+      - run: python3 ../../tools/build_web.py --app www
       - run: npx cap sync ios
 
       - name: Build for the simulator (unsigned)

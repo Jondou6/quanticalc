@@ -1,0 +1,25 @@
+/* calc.quantisheet.com's examples page, on top of the app's own app.css */
+main{width:min(980px,100%)}
+a.card{text-decoration:none}
+.one{scroll-margin-top:16px;padding-top:8px}
+.one .get{margin-bottom:28px}
+.one h2{margin:4px 0 14px;font-size:24px}
+.one h3{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--muted)}
+.one h3.name{margin:22px 0 10px;font-size:18px;color:var(--text)}
+a.all{display:inline-block;padding:10px 0;color:var(--acc-text);font-weight:600;text-decoration:none}
+.ex{display:grid;gap:14px;align-items:start}
+.typed{padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.typed dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:0}
+.typed dt{color:var(--muted)}
+.typed dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
+.ex .result{margin:0;overflow-x:auto}
+.ex .big{font-size:32px;font-weight:700;color:#fff}
+.get{margin:18px 0 8px;padding:18px;background:var(--soft);border:1px solid var(--acc);border-radius:12px}
+.get p{margin:4px 0 14px}
+.get b{font-size:17px}
+.get .btns{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.get a{color:var(--acc-text);font-weight:600;padding:8px 0}
+.get a.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;text-decoration:none}
+.get a.btn:hover{background:var(--acc-hover)}
+.aid{margin-top:28px;color:var(--muted);font-size:13px}
+@media(min-width:760px){.ex{grid-template-columns:1fr 1fr}}

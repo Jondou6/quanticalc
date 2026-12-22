@@ -5,7 +5,7 @@
   "description": "QuantiCalc for iPhone, iPad and Android: the web build in a Capacitor app",
   "license": "SEE LICENSE IN ../../LICENSING.md",
   "scripts": {
-    "web": "python3 ../../tools/build_web.py www",
+    "web": "python3 ../../tools/build_web.py --app www",
     "sync": "npm run web && cap sync",
     "android": "npm run sync && cap open android",
     "ios": "npm run sync && cap open ios"
