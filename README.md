@@ -7,8 +7,8 @@ QuantiSheet's construction calculators as an app of their own: Concrete, Brick &
 | Platform | How it runs |
 |---|---|
 | Windows, Mac, Linux | `apps/desktop`: a PySide6 window around the shared Qt forms |
-| Web (calc.quantisheet.com) | `apps/web`: the same Python in the browser through Pyodide, with the forms headless (`webqt`) |
-| iPhone, iPad, Android | Capacitor apps that wrap the web build (next milestone) |
+| iPhone, iPad, Android | Capacitor apps around `apps/web`: the same Python run by Pyodide, with the forms headless (`webqt`) |
+| calc.quantisheet.com | Worked examples only, with links to the software: no working calculator is on the web |
 
 ## Layout
 
@@ -23,8 +23,11 @@ quanticalc/
             webqt.py    a headless stand-in for Qt, used on the web
             webcalc.py  the calls the web page makes
 apps/desktop/  QuantiCalc for Windows, Mac and Linux
-apps/web/      the web page (and the phone apps' contents)
-tools/build_web.py   builds dist/web (fetches Pyodide 0.29.5, checks its sha256)
+apps/web/      the phone apps' page, with the working calculators
+apps/site/     calc.quantisheet.com's styles and service worker
+tools/example_page.py  calc.quantisheet.com's page: an example of every calculator
+tools/build_web.py   builds dist/web, the examples site; with --app, the phone
+            apps' contents (fetches Pyodide 0.29.5, checks its sha256)
 tools/site_calculators/  the calculator example pages on quantisheet.com/tools/
             (worked examples computed by the engine; no calculators on the site)
 tests/
@@ -36,7 +39,8 @@ tests/
 pip install -e ".[qt,test]"
 pytest
 python apps/desktop/quanticalc_app.py      # the desktop app
-python tools/build_web.py                  # dist/web; serve it with any static server
+python tools/build_web.py                  # dist/web: calc.quantisheet.com, examples only
+python tools/build_web.py --app dist/app   # the phone apps' page; serve it with any static server
 ```
 
 ## How QuantiSheet uses it

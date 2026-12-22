@@ -1,12 +1,19 @@
-"""Build QuantiCalc for the web (calc.quantisheet.com) and the phone apps.
+"""Build calc.quantisheet.com, or the pages inside the phone apps.
 
     python tools/build_web.py [OUT_DIR]        (default dist/web)
+    python tools/build_web.py --app OUT_DIR
 
-OUT_DIR gets the page (apps/web), the quanticalc package as
+Without --app, OUT_DIR gets the public site: worked examples and where to
+get the software, with no calculator, engine or Pyodide in it
+(tools/example_page.py and apps/site). Cloudflare Pages runs this one.
+
+With --app, OUT_DIR gets the working calculators for the iPhone, iPad and
+Android apps: the page (apps/web), the quanticalc package as
 py/quanticalc.zip, and Pyodide's core files in pyodide/. Pyodide comes
 from its GitHub release, checked against the sha256 below, and is kept in
-.cache/ so the next build doesn't fetch it again. Only the standard
-library is needed: the calculators import nothing else."""
+.cache/ so the next build doesn't fetch it again. Don't put this build on
+the web. Only the standard library is needed: the calculators import
+nothing else."""
 import hashlib
 import os
 import shutil
@@ -65,7 +72,24 @@ def package_zip(dest):
                     z.write(full, os.path.relpath(full, ROOT))
 
 
-def build(out):
+def build_site(out):
+    """The public page: examples only."""
+    if os.path.commonpath([out, os.path.join(ROOT, "apps", "mobile")]) == os.path.join(ROOT, "apps", "mobile"):
+        raise SystemExit("The phone apps need the working calculators: add --app")
+    from example_page import page
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    shutil.copytree(os.path.join(ROOT, "apps", "site"), out)
+    for name in ("app.css", "icon-192.png"):
+        shutil.copyfile(os.path.join(ROOT, "apps", "web", name), os.path.join(out, name))
+    with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
+        f.write(page())
+    with open(os.path.join(out, "_headers"), "w", encoding="utf-8") as f:
+        f.write("/sw.js\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n")
+    print(f"QuantiCalc {__version__} examples site: {out}")
+
+
+def build_app(out):
     if os.path.isdir(out):
         shutil.rmtree(out)
     web = os.path.join(ROOT, "apps", "web")
@@ -85,17 +109,14 @@ def build(out):
             m = t.getmember("pyodide/" + name)
             with t.extractfile(m) as f, open(os.path.join(pyo, name), "wb") as g:
                 shutil.copyfileobj(f, g)
-    # Cloudflare Pages: the wasm and the cache rules
-    with open(os.path.join(out, "_headers"), "w", encoding="utf-8") as f:
-        f.write("/pyodide/*\n  Cache-Control: public, max-age=31536000, immutable\n"
-                "/*.wasm\n  Content-Type: application/wasm\n"
-                "/sw.js\n  Cache-Control: no-cache\n"
-                "/index.html\n  Cache-Control: no-cache\n")
     total = sum(os.path.getsize(os.path.join(d, f))
                 for d, _, fs in os.walk(out) for f in fs)
-    print(f"QuantiCalc {__version__} web build: {out} ({total / 1e6:.1f} MB)")
+    print(f"QuantiCalc {__version__} app build: {out} ({total / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":
-    build(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else
-                          os.path.join(ROOT, "dist", "web")))
+    args = [a for a in sys.argv[1:] if a != "--app"]
+    app = "--app" in sys.argv
+    if len(args) > 1 or (app and not args) or any(a.startswith("-") for a in args):
+        raise SystemExit(__doc__)
+    (build_app if app else build_site)(os.path.abspath(args[0] if args else os.path.join(ROOT, "dist", "web")))
