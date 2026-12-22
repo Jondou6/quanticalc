@@ -76,6 +76,9 @@ def build_site(out):
     """The public page: examples only."""
     if os.path.commonpath([out, os.path.join(ROOT, "apps", "mobile")]) == os.path.join(ROOT, "apps", "mobile"):
         raise SystemExit("The phone apps need the working calculators: add --app")
+    # the headless stand-in, as in the phone apps, even where real Qt is installed
+    from quanticalc.ui import webqt
+    webqt.install(force=True)
     from example_page import page
     if os.path.isdir(out):
         shutil.rmtree(out)

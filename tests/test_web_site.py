@@ -16,11 +16,12 @@ def test_site_has_examples_and_no_calculator(tmp_path):
     assert files == ["_headers", "app.css", "icon-192.png", "index.html", "site.css", "sw.js"]
     page = (out / "index.html").read_text(encoding="utf-8")
     assert not re.search(r"<(input|select|textarea|form|button)\b|pyodide|quanticalc\.zip", page, re.I)
-    from quanticalc.ui import webcalc
-    for c in webcalc.open(units="imperial")["cards"]:
-        part = page.split(f'<section class="one" id="{c["key"]}">')[1].split("</section>")[0]
+    keys = re.findall(r'<a class="card" href="#(\w+)">', page)
+    assert len(keys) == 16 and {"calc", "concrete", "more"} <= set(keys)
+    for key in keys:
+        part = page.split(f'<section class="one" id="{key}">')[1].split("</section>")[0]
         assert 'href="https://quantisheet.com/#platforms"' in part
-        assert re.search(r"Answer</h3>.*\d", part, re.S), c["title"]
+        assert re.search(r"Answer</h3>.*\d", part, re.S), key
 
 
 def test_phone_apps_use_the_app_build():
