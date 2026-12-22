@@ -4,7 +4,10 @@ name: CI
 # Linux, the Android app and the iOS app. Signing uses the repository's
 # secrets (README, "Signing"): each signing
 # step runs only when its secrets are set, otherwise the build stays unsigned.
-# A v* tag also publishes the GitHub release and uploads iOS to TestFlight.
+# A v* tag also uploads iOS to TestFlight and puts the apps on a draft GitHub
+# release, which only people who can push here can see. This repository is
+# public and the apps are for people who sign up, so the built apps are never
+# published here and are not kept as artifacts (README, "Releasing the apps").
 
 on:
   push:
@@ -136,8 +139,10 @@ jobs:
           elif [ "${{ runner.os }}" = "Windows" ]; then 7z a ../QuantiCalc-${{ matrix.name }}.zip QuantiCalc
           else tar czf ../QuantiCalc-${{ matrix.name }}.tar.gz QuantiCalc; fi
       - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: quanticalc-desktop-${{ matrix.name }}
+          retention-days: 1
           path: QuantiCalc-${{ matrix.name }}.*
 
   android:
@@ -196,8 +201,10 @@ jobs:
           fi
           rm -f "$RUNNER_TEMP/upload.jks"
       - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: quanticalc-android
+          retention-days: 1
           path: apps/mobile/out/*
 
   ios:
@@ -290,8 +297,10 @@ jobs:
           rm "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
 
       - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: quanticalc-ios
+          retention-days: 1
           path: |
             apps/mobile/QuantiCalc-iOS.ipa
             apps/mobile/QuantiCalc-iOS-Simulator.zip
@@ -303,6 +312,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -314,14 +324,23 @@ jobs:
           name: quanticalc-android
           path: out
       - run: ls -la out
-      # the Play bundle goes to the Play Console, not the release page; the
-      # iOS build goes to TestFlight
+      # a draft: leave it unpublished. The Play bundle is for the Play Console;
+      # the iOS build goes to TestFlight
       - uses: softprops/action-gh-release@v2
         with:
           name: QuantiCalc ${{ github.ref_name }}
+          draft: true
           generate_release_notes: true
           files: |
             out/QuantiCalc-Windows.zip
             out/QuantiCalc-Mac.zip
             out/QuantiCalc-Linux.tar.gz
             out/QuantiCalc-Android.apk
+            out/QuantiCalc-Android-Play.aab
+      - name: Delete the built apps from this run (anyone on GitHub can download them)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name != "quanticalc-web") | .id' |
+            while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; done
