@@ -2,32 +2,32 @@
 
     python3 -I tools/site_calculators/build.py SITE_DIR OUT_DIR
 
-The pages show worked examples, not working calculators: a visitor clicks
-an example to see what was typed and what the calculator gives, then gets
-QuantiSheet to run their own numbers (Jon, Dec 21: "the calculators work
-but i want them off the site. you can click on them and have examples show.
-they need to signup for the software for the calculators"). There is no
-JavaScript on these pages; the examples open with <details>.
+The calculators themselves run in QuantiSheet, not on the website (Jon,
+Dec 21). Each page shows worked examples to click through, inputs and
+answers both, and a button to get QuantiSheet. Nothing on them calculates:
+the pages ship no script of their own.
 
-Every number on the pages is computed here by QuantiCalc's own engine
-(quanticalc.engine), so the examples always match the app.
+SITE_DIR holds the current quantisheet.com marketing pages (a guide page
+gives the header and footer, and sitemap.xml is extended). OUT_DIR gets:
 
-SITE_DIR holds the current quantisheet.com marketing pages (the Dec 21
-marketing-seo build: its guide pages give the header and footer, and its
-sitemap.xml is extended). OUT_DIR gets:
+  tools/index.html                  the list of calculators
+  tools/<slug>/index.html           one page of examples per calculator
+  tools/tools.css                   the styles
+  js/all-cta.js                     SITE_DIR's, fixed for pages in folders
+  sitemap.xml                       SITE_DIR's, plus the six /tools/ pages
+  *.html                            SITE_DIR's pages with a calculators row
+                                    in the footer
 
-  tools/index.html              the list of examples
-  tools/<slug>/index.html       one page per calculator
-  tools/tools.css               the styles
-  sitemap.xml                   SITE_DIR's, plus the six /tools/ pages
-  *.html                        SITE_DIR's pages with a calculator examples
-                                row added to the footer
+The answers are computed here by the engine (quanticalc.engine), so a
+change to the engine reaches the examples on the next build.
 
-Each page's call to action is one block, <div class="get-qs" id="get-quantisheet">,
-written by get_block(): swap that function's HTML to put a sign-up form there.
+The site's security policy allows only scripts and styles served from
+quantisheet.com, with nothing inline. The example picker is radio buttons
+and CSS, so it needs neither.
 """
 import html
 import json
+import math
 import os
 import re
 import shutil
@@ -43,136 +43,172 @@ from quanticalc.engine import mepcalc, sitecalc, tradecalc  # noqa: E402
 TODAY = "2026-12-21"
 BASE = "https://quantisheet.com"
 V = "20261221b"                     # cache-buster on tools.css
-GET_URL = "/#platforms"             # where "Get QuantiSheet" goes
-GET_LABEL = "Get QuantiSheet"
-FOOTER_LABEL = "Calculator examples"
+GET = "/#platforms"                 # the home page's downloads
+CTA = "Get QuantiSheet"
+
+# paper inches per real foot
+SCALES = [
+    ("Architectural", [
+        ('1/16" = 1\'-0"', 1 / 16), ('3/32" = 1\'-0"', 3 / 32), ('1/8" = 1\'-0"', 1 / 8),
+        ('3/16" = 1\'-0"', 3 / 16), ('1/4" = 1\'-0"', 1 / 4), ('3/8" = 1\'-0"', 3 / 8),
+        ('1/2" = 1\'-0"', 1 / 2), ('3/4" = 1\'-0"', 3 / 4), ('1" = 1\'-0"', 1.0),
+        ('1-1/2" = 1\'-0"', 1.5), ('3" = 1\'-0"', 3.0)]),
+    ("Engineering", [
+        ('1" = 10\'', 1 / 10), ('1" = 20\'', 1 / 20), ('1" = 30\'', 1 / 30),
+        ('1" = 40\'', 1 / 40), ('1" = 50\'', 1 / 50), ('1" = 60\'', 1 / 60),
+        ('1" = 100\'', 1 / 100)]),
+    ("Metric", [
+        ("1:20", 12 / 20), ("1:50", 12 / 50), ("1:100", 12 / 100),
+        ("1:200", 12 / 200), ("1:500", 12 / 500)]),
+]
+def e(s):
+    return html.escape(s, quote=True)
+
+
+def n2(x, d=2):
+    return f"{x:,.{d}f}".rstrip("0").rstrip(".") if d else f"{x:,.0f}"
+
+
+# ------------------------------------------------------------ the pages
 
 TOOLS = [
     ("concrete-yardage", "Concrete calculator",
-     "Cubic yards for a slab, footing, wall, column and steps, with waste, the order and bags."),
+     "Worked examples for slabs, footings, walls, columns and steps, with waste, the order to the quarter yard, trucks and bags."),
     ("drywall-sheets", "Drywall calculator",
-     "Sheets of drywall for a room or a whole job, with tape, joint compound and screws."),
+     "Worked examples for a room, a whole floor and a two-layer ceiling, with tape, joint compound and screws."),
     ("conduit-fill", "Conduit fill calculator",
-     "The smallest EMT, PVC or rigid conduit for a set of wires, and how full it is, from NEC Chapter 9."),
+     "The smallest conduit that holds the wires, and what an overfilled one looks like, from NEC Chapter 9."),
     ("markup-margin", "Markup and margin calculator",
-     "Selling price from cost with a markup or a margin, and why they are not the same."),
+     "The same cost priced by markup and by margin, and the difference between the two."),
     ("pdf-scale-checker", "PDF scale checker",
-     "How to tell if a plan sheet is at scale, half size or shrunk to fit."),
+     "How one known dimension shows that a plan sheet is at scale, half size or shrunk to fit."),
 ]
 
 
-def e(s):
-    return html.escape(str(s), quote=True)
+def example(tab, inputs, label, big, small="", rows=(), verdict="", over=False, note=""):
+    """One worked example: what was typed in, and what came out."""
+    return dict(tab=tab, inputs=inputs, label=label, big=big, small=small,
+                rows=rows, verdict=verdict, over=over, note=note)
 
 
-def n(x, d=2):
-    """1,234.5 with up to d decimals, no trailing zeros."""
-    s = f"{x:,.{d}f}"
-    return s.rstrip("0").rstrip(".") if d else s
+def dl(rows):
+    return "<dl>" + "".join(f"<div><dt>{e(k)}</dt><dd>{e(str(v))}</dd></div>" for k, v in rows) + "</dl>"
 
 
-def ex(title, typed, got):
-    return {"title": title, "typed": typed, "got": got}
+def examples_html(exs):
+    """The picker: radio buttons, their labels, and a panel for each (tools.css
+    shows the panel of the checked one)."""
+    assert len(exs) <= 5, "tools.css has rules for five examples"
+    radios = "".join(
+        f'<input class="ex-pick ex-pick-{i}" type="radio" name="example" id="ex-{i}"{" checked" if i == 1 else ""}>'
+        for i in range(1, len(exs) + 1))
+    tabs = "".join(f'<label for="ex-{i}">{e(x["tab"])}</label>' for i, x in enumerate(exs, 1))
+    panels = ""
+    for i, x in enumerate(exs, 1):
+        small = f' <small>{e(x["small"])}</small>' if x["small"] else ""
+        verdict = f'<p class="verdict">{e(x["verdict"])}</p>' if x["verdict"] else ""
+        note = f'<p class="calc-note">{e(x["note"])}</p>' if x["note"] else ""
+        panels += (
+            f'\n        <div class="ex-panel ex-panel-{i}">'
+            f'<div class="ex-in"><h2>Example: {e(x["tab"])}</h2>{dl(x["inputs"])}</div>'
+            f'<div class="ex-out{" is-over" if x["over"] else ""}"><p class="big-label">{e(x["label"])}</p>'
+            f'<p class="big">{e(x["big"])}{small}</p>{verdict}{dl(x["rows"])}{note}</div></div>')
+    return (f'<div class="examples" role="group" aria-label="Worked examples">{radios}\n'
+            f'        <div class="ex-tabs">{tabs}</div>{panels}\n      </div>')
 
 
-# ------------------------------------------------------------ concrete
-
-def concrete_examples():
-    out = []
-
-    def one(title, shape, typed, qty=1, waste=5.0, **d):
-        r = calc.concrete(shape, qty=qty, waste_pct=waste, **d)
-        bags = tradecalc.concrete_bags(r["cf"] * (1 + waste / 100), 80)["bags"]
-        got = [("Order", f"{n(r['order_cy'])} cubic yards"),
-               ("Exact volume", f"{n(r['cy'])} yd³ ({n(r['cf'], 1)} ft³)"),
-               ("With waste", f"{n(r['cy_with_waste'])} yd³"),
-               ("Trucks at 10 yd³", str(r["trucks"])),
-               ("Or 80 lb bags", n(bags, 0))]
-        typed = typed + ([("How many", str(qty))] if qty > 1 else []) + [("Waste", f"{n(waste)}%")]
-        out.append(ex(title, typed, got))
-
-    one("20 × 20 ft slab, 4 in thick", "slab",
-        [("Length", "20 ft"), ("Width", "20 ft"), ("Thickness", "4 in")], length=20, width=20, thick_in=4)
-    one("10 × 10 ft patio, 4 in thick", "slab",
-        [("Length", "10 ft"), ("Width", "10 ft"), ("Thickness", "4 in")], length=10, width=10, thick_in=4)
-    one("100 ft of footing, 24 × 12 in", "footing",
-        [("Length", "100 ft"), ("Width", "24 in"), ("Depth", "12 in")], length=100, width_in=24, depth_in=12)
-    one("40 ft wall, 8 ft high, 8 in thick", "wall",
-        [("Length", "40 ft"), ("Height", "8 ft"), ("Thickness", "8 in")], length=40, height=8, thick_in=8)
-    one("Six round columns, 12 in × 10 ft", "column",
-        [("Diameter", "12 in"), ("Height", "10 ft")], qty=6, dia_in=12, height=10)
-    one("Three steps, 4 ft wide", "steps",
-        [("Width", "4 ft"), ("Rise", "7 in"), ("Run", "11 in"), ("Steps", "3")],
-        width=4, rise_in=7, run_in=11, count=3)
-    return out
-
-
+# ---- concrete
 def concrete_page():
-    slab = calc.concrete("slab", length=20, width=20, thick_in=4)
-    p10 = calc.concrete("slab", length=10, width=10, thick_in=4)
-    body = """
-      <h2>How concrete yardage is figured</h2>
+    ex = calc.concrete("slab", length=20, width=20, thick_in=4, waste_pct=5)
+    bags = tradecalc.concrete_bags(ex["cf"] * 1.05, 80)
+    ft = ex["cf"]
+    waste = 5
+
+    def pour(tab, shape, size, qty=1, **d):
+        r = calc.concrete(shape, qty=qty, waste_pct=waste, **d)
+        b = tradecalc.concrete_bags(r["cf"] * (1 + waste / 100), 80)["bags"]
+        return example(
+            tab, size + [("How many alike", qty), ("Waste", f"{waste}%")],
+            "Order from the ready-mix plant", n2(r["order_cy"]), "cubic yards",
+            [("Exact volume", f"{n2(r['cy'])} yd³"), ("With waste", f"{n2(r['cy_with_waste'])} yd³"),
+             ("Cubic feet, no waste", f"{n2(r['cf'], 1)} ft³"),
+             ("Trucks at 10 yd³", f"{r['trucks']} truck" + ("" if r["trucks"] == 1 else "s")),
+             ("Or 80 lb bags", n2(b, 0))],
+            note="The order rounds up to the next quarter yard. An 80 lb bag makes 0.60 ft³.")
+
+    examples = [
+        pour("Slab", "slab", [("Length", "20 ft"), ("Width", "20 ft"), ("Thickness", "4 in")],
+             length=20, width=20, thick_in=4),
+        pour("Footing", "footing", [("Length", "60 ft"), ("Width", "24 in"), ("Depth", "12 in")],
+             length=60, width_in=24, depth_in=12),
+        pour("Wall", "wall", [("Length", "30 ft"), ("Height", "8 ft"), ("Thickness", "8 in")],
+             length=30, height=8, thick_in=8),
+        pour("Columns", "column", [("Diameter", "12 in"), ("Height", "10 ft")],
+             qty=6, dia_in=12, height=10),
+        pour("Steps", "steps", [("Width", "4 ft"), ("Rise per step", "7 in"), ("Tread", "11 in"), ("Steps", 3)],
+             width=4, rise_in=7, run_in=11, count=3),
+    ]
+    body = f"""
+      <h2>How the concrete calculator works</h2>
       <p>Volume is length times width times thickness, with the thickness turned from inches to feet. Divide cubic feet by 27 to get cubic yards, add waste, then round up to the quarter yard, because that is how ready-mix plants take orders.</p>
       <p class="formula">Cubic yards = length (ft) × width (ft) × thickness (in) ÷ 12 ÷ 27</p>
       <p>A footing uses its width and depth in inches. A round column is π × radius² × height. Steps are figured as a solid flight: the first step is one riser tall, the second is two, and so on.</p>
+      <h2>Example: a 20 × 20 ft slab, 4 inches thick</h2>
+      <p>20 × 20 × 4 ÷ 12 = {n2(ft)} cubic feet, or {n2(ex['cy'])} cubic yards. With 5% waste that is {n2(ex['cy_with_waste'])} yards, so you order <strong>{n2(ex['order_cy'])} cubic yards</strong>, one truck. In 80 lb bags it would be {bags['bags']} bags, which is why slabs this size get a truck.</p>
       <h2>How much waste to add</h2>
       <p>5% covers a flat, formed slab on a good subgrade. Go to 8 or 10% when the base is uneven, the forms bow, or the pour is a long way from the truck. Running short costs more than a little extra.</p>"""
     faq = [
         ("How many yards of concrete do I need for a 10 × 10 slab?",
-         f"At 4 inches thick, a 10 × 10 slab is {n(p10['cy'])} cubic yards before waste. With 5% waste, order {n(p10['order_cy'])} yards."),
+         f"At 4 inches thick, a 10 × 10 slab is {n2(calc.concrete('slab', length=10, width=10, thick_in=4, waste_pct=0)['cy'])} cubic yards before waste. With 5% waste, order {n2(calc.concrete('slab', length=10, width=10, thick_in=4)['order_cy'])} yards."),
         ("How many 80 lb bags of concrete make a yard?",
          f"About {tradecalc.concrete_bags(27, 80)['bags']}. An 80 lb bag makes about 0.60 cubic feet, and a cubic yard is 27 cubic feet."),
-        ("How do I run my own numbers?",
-         "Get QuantiSheet. Its Calculators do concrete for slabs, footings, walls, columns, piers and steps, and it can take the sizes straight off your PDF plans."),
+        ("Does the calculator add waste?",
+         "Yes. In QuantiSheet it starts at 5% and you can change it. The order line rounds up to the next quarter yard."),
+        ("Can I take these quantities off a PDF plan?",
+         "Yes. Open the plan in QuantiSheet, set the scale, and trace the slab or footing. QuantiSheet works out the area and volume for you."),
     ]
     return dict(
         slug="concrete-yardage",
-        title="Concrete Calculator: Cubic Yards for Slabs, Footings & Walls | QuantiSheet",
-        desc=f"Worked concrete examples: a 20 × 20 ft slab at 4 inches is {n(slab['order_cy'])} cubic yards to order. See footings, walls, columns and steps, then run your own numbers in QuantiSheet.",
-        kicker="Concrete calculator", h1="Concrete Calculator: How Many Yards Do I Need?",
-        lede="Click an example to see the cubic yards, what to order, trucks and bags. To run your own numbers, get QuantiSheet.",
-        examples=concrete_examples(), body=body, faq=faq,
-        cta="Run your own concrete numbers, or take the sizes right off your PDF plans, in QuantiSheet.")
+        title="Concrete Calculator: Cubic Yards for Slabs, Footings & Walls",
+        desc="See how many cubic yards a slab, footing, wall, column or set of steps takes: worked examples with waste, the order, trucks and bags. Run your own in QuantiSheet.",
+        h1="Concrete Calculator: How Many Yards Do I Need?",
+        lede="Pick an example to see the numbers that go in and the order that comes out. To run your own pour, use the concrete calculator in QuantiSheet.",
+        cta="Run your own pours in QuantiSheet, or trace the slab right on the plan.",
+        examples=examples, body=body, faq=faq)
 
 
-# ------------------------------------------------------------- drywall
-
-def drywall_examples():
-    out = []
-
-    def one(title, typed, board="4 x 8", layers=1, waste=10.0, **areas):
-        r = sitecalc.drywall(board=board, layers=layers, waste_pct=waste, **areas)
-        got = [("Sheets", f"{r['boards']} of {board.replace(' x ', ' × ')}"),
-               ("Area to hang", f"{n(r['face_sf'], 0)} ft²"),
-               ("Joint tape", f"{n(r['tape_lf'], 0)} ft"),
-               ("Joint compound", f"{n(r['compound_lb'], 0)} lb"),
-               ("Screws", n(r["screws"], 0))]
-        typed = typed + [("Sheet size", board.replace(" x ", " × ") + " ft")] + \
-            ([("Layers", str(layers))] if layers > 1 else []) + [("Waste", f"{n(waste)}%")]
-        out.append(ex(title, typed, got))
-
-    one("12 × 14 ft room, 8 ft walls, with ceiling",
-        [("Room", "12 × 14 ft"), ("Wall height", "8 ft"), ("Ceiling", "Yes"), ("Openings", "1 door, 2 windows")],
-        wall_sf=2 * (12 + 14) * 8, ceiling_sf=12 * 14, openings_sf=21 + 2 * 15)
-    one("12 × 12 ft bedroom, 9 ft walls, with ceiling",
-        [("Room", "12 × 12 ft"), ("Wall height", "9 ft"), ("Ceiling", "Yes"), ("Openings", "1 door, 1 window")],
-        wall_sf=2 * 24 * 9, ceiling_sf=144, openings_sf=21 + 15)
-    one("Whole house by square feet, 4 × 12 sheets",
-        [("Walls", "4,800 ft²"), ("Ceilings", "1,600 ft²"), ("Openings", "300 ft²")],
-        board="4 x 12", wall_sf=4800, ceiling_sf=1600, openings_sf=300)
-    one("Fire-rated wall, two layers",
-        [("Walls", "1,000 ft²"), ("Openings", "none")],
-        board="4 x 10", layers=2, waste=15.0, wall_sf=1000)
-    return out
-
-
+# ---- drywall
 def drywall_page():
-    r = sitecalc.drywall(wall_sf=2 * (12 + 14) * 8, ceiling_sf=168, openings_sf=51)
+    walls = 2 * (12 + 14) * 8
+    ex = sitecalc.drywall(wall_sf=walls, ceiling_sf=12 * 14, openings_sf=21 + 2 * 15)
+
+    def hang(tab, size, board="4 x 8", layers=1, waste=10, **areas):
+        r = sitecalc.drywall(board=board, layers=layers, waste_pct=waste, **areas)
+        name = board.replace(" x ", " × ")
+        return example(
+            tab, size + [("Sheet size", f"{name} ft"), ("Layers", layers), ("Waste", f"{waste}%")],
+            "Drywall to buy", n2(r["boards"], 0), f"sheets of {name}",
+            [("Area to hang", f"{n2(r['face_sf'], 0)} ft²"),
+             ("Board area, all layers", f"{n2(r['net_sf'], 0)} ft²"),
+             ("Joint tape", f"{n2(r['tape_lf'], 0)} ft"), ("Joint compound", f"{n2(r['compound_lb'], 0)} lb"),
+             ("Screws", n2(r["screws"], 0))],
+            note=f"Tape, compound and screws use {n2(sitecalc.TAPE_LF_PER_1000, 0)} ft, {n2(sitecalc.COMPOUND_LB_PER_1000, 0)} lb and "
+                 f"{n2(sitecalc.SCREWS_PER_1000, 0)} screws per 1,000 ft². Only the face layer is taped.")
+
+    examples = [
+        hang("One room", [("Room", "14 × 12 ft, 8 ft walls"), ("Ceiling", "Included"), ("Doors and windows", "1 and 2")],
+             wall_sf=walls, ceiling_sf=12 * 14, openings_sf=21 + 2 * 15),
+        hang("Whole floor", [("Wall area", "1,200 ft²"), ("Ceiling area", "400 ft²"), ("Openings", "100 ft²")],
+             board="4 x 12", wall_sf=1200, ceiling_sf=400, openings_sf=100),
+        hang("Two layers", [("Garage ceiling", "24 × 24 ft"), ("Openings", "None")],
+             layers=2, ceiling_sf=24 * 24),
+    ]
     body = f"""
-      <h2>How drywall sheets are figured</h2>
+      <h2>How the drywall calculator works</h2>
       <p>Add up the wall area and the ceiling, take out the doors and windows, and divide by the area of one sheet. A 4 × 8 sheet covers 32 ft², a 4 × 10 covers 40 and a 4 × 12 covers 48. Then add waste and round up to whole sheets.</p>
       <p class="formula">Sheets = (walls + ceiling − openings) × layers × (1 + waste) ÷ sheet area</p>
-      <p>Openings in the examples count 21 ft² per door (3 × 7) and 15 ft² per window (3 × 5). Tape, compound and screws use {n(sitecalc.TAPE_LF_PER_1000, 0)} ft, {n(sitecalc.COMPOUND_LB_PER_1000, 0)} lb and {n(sitecalc.SCREWS_PER_1000, 0)} screws per 1,000 ft², and only the face layer is taped.</p>
+      <h2>Example: a 12 × 14 ft room with 8 ft walls</h2>
+      <p>The walls are 2 × (12 + 14) × 8 = {walls} ft² and the ceiling is 168 ft². Take out one door and two windows (51 ft²) and you hang {n2(ex['face_sf'], 0)} ft². With 10% waste that is <strong>{ex['boards']} sheets of 4 × 8</strong>, about {n2(ex['tape_lf'], 0)} ft of tape, {n2(ex['compound_lb'], 0)} lb of compound and {ex['screws']} screws.</p>
       <h2>Which sheet size to buy</h2>
       <p>Longer sheets mean fewer butt joints to tape, so 4 × 12 is faster to finish on long walls and ceilings if you have the help to lift it. Use 4 × 8 where the stairs or halls are tight. Waste runs 10% for plain rooms and 15% for lots of corners, soffits and small pieces.</p>"""
     faq = [
@@ -180,200 +216,207 @@ def drywall_page():
          f"With 8 ft walls and the ceiling, about {sitecalc.drywall(wall_sf=2 * 24 * 8, ceiling_sf=144)['boards']} sheets of 4 × 8 with 10% waste, before taking out doors and windows."),
         ("How much area does a sheet of drywall cover?",
          "A 4 × 8 sheet covers 32 square feet, a 4 × 10 covers 40 and a 4 × 12 covers 48."),
-        ("How do I run my own numbers?",
-         "Get QuantiSheet. Its drywall calculator works from room sizes or square feet, and it can measure the walls right off your PDF plans."),
+        ("Does it figure tape and mud?",
+         "Yes. It lists joint tape in feet, joint compound in pounds and screws, from rates per 1,000 square feet you can check against your supplier."),
+        ("Can I measure the walls off a PDF plan?",
+         "Yes. Open the plan in QuantiSheet, set the scale, and trace the walls. QuantiSheet gives you the lengths and areas to use in its drywall calculator."),
     ]
     return dict(
         slug="drywall-sheets",
-        title="Drywall Calculator: How Many Sheets Do I Need? | QuantiSheet",
-        desc=f"Worked drywall examples: a 12 × 14 room with 8 ft walls and a ceiling takes {r['boards']} sheets of 4 × 8. See tape, mud and screws, then run your own numbers in QuantiSheet.",
-        kicker="Drywall calculator", h1="Drywall Calculator: How Many Sheets Do I Need?",
-        lede="Click an example to see the sheets, tape, joint compound and screws. To run your own numbers, get QuantiSheet.",
-        examples=drywall_examples(), body=body, faq=faq,
-        cta="Run your own drywall numbers, or measure the walls right off your PDF plans, in QuantiSheet.")
+        title="Drywall Calculator: How Many Sheets Do I Need?",
+        desc="See how many sheets of drywall a room, a floor or a two-layer ceiling takes: worked examples with tape, joint compound and screws. Run your own in QuantiSheet.",
+        h1="Drywall Calculator: How Many Sheets Do I Need?",
+        lede="Pick an example to see the areas that go in and the sheets, tape, compound and screws that come out. To run your own job, use the drywall calculator in QuantiSheet.",
+        cta="Run your own rooms in QuantiSheet, or trace the walls right on the plan.",
+        examples=examples, body=body, faq=faq)
 
 
-# -------------------------------------------------------- conduit fill
-
-def wire_name(s):
-    return f"{s} kcmil" if s.isdigit() and int(s) >= 250 else f"{s} AWG" if "/" in s else f"#{s}"
-
-
-def conduit_examples():
-    out = []
-
-    def one(title, kind, wires, trade=None):
-        r = mepcalc.conduit_fill(kind, wires, trade)
-        typed = [("Conduit", kind), ("Trade size", f"{trade}″" if trade else "Smallest that fits"),
-                 ("Wires", ", ".join(f"{c} × {wire_name(s)} THHN" for s, c in wires))]
-        got = [("Conduit", f"{r['trade_size']}″ {kind}"),
-               ("Fill", f"{n(r['pct'], 1)}%"),
-               (f"NEC limit for {r['count']} wires", f"{n(r['limit_pct'], 0)}%"),
-               ("Result", "Within the limit" if r["ok"] else "Over the limit: go up a size")]
-        out.append(ex(title, typed, got))
-
-    one("Four #12 in EMT", "EMT", [("12", 4)])
-    one("Nine #10 in EMT", "EMT", [("10", 9)])
-    one("Nine #10 in 1/2″ EMT (too full)", "EMT", [("10", 9)], "1/2")
-    one("Feeder: four 1/0 and a #6 ground in PVC", "PVC Schedule 40", [("1/0", 4), ("6", 1)])
-    one("Service: three 4/0 and a #4 in rigid", "Rigid (RMC)", [("4/0", 3), ("4", 1)])
-    return out
-
-
-def max_in_half_emt():
-    return max(k for k in range(1, 40) if mepcalc.conduit_fill("EMT", [("12", k)], "1/2")["ok"])
-
-
+# ---- conduit fill
 def conduit_page():
-    max12 = max_in_half_emt()
-    body = """
+    ex = mepcalc.conduit_fill("EMT", [("10", 9)])
+    ex2 = mepcalc.conduit_fill("EMT", [("10", 9)], "1/2")
+
+    def pull(tab, kind, wires, trade=None):
+        r = mepcalc.conduit_fill(kind, wires, trade)
+        size = f"{r['trade_size']}″ {kind}"
+        return example(
+            tab, [("Conduit", kind), ("Trade size", f"{trade}″" if trade else "Find the smallest that fits")]
+            + [("Wires, THHN", f"{c} × {'#' + w if '/' not in w else w} AWG") for w, c in wires],
+            "This conduit is" if trade else "Smallest conduit that fits",
+            f"{r['pct']:.1f}% full" if trade else size,
+            verdict="Within the NEC limit" if r["ok"] else "Over the NEC limit: go up a size or split the run",
+            over=not r["ok"],
+            rows=[("Trade size", size), ("Fill", f"{r['pct']:.1f}%"),
+                  (f"NEC limit for {r['count']} wires", f"{n2(r['limit_pct'], 0)}%"),
+                  ("Wire area", f"{r['wire_area']:.4f} in²"), ("Conduit area", f"{r['conduit_area']:.3f} in²")],
+            note="Areas from NEC 2023 Chapter 9, Tables 4 and 5. For estimating; the engineer of record and the local inspector decide.")
+
+    pvc = next(k for k in mepcalc.CONDUIT_AREA if "PVC" in k)
+    examples = [
+        pull("Four #12", "EMT", [("12", 4)]),
+        pull("Nine #10", "EMT", [("10", 9)]),
+        pull("Feeder in PVC", pvc, [("3/0", 4), ("6", 1)]),
+        pull("Too full", "EMT", [("12", 12)], "1/2"),
+    ]
+    body = f"""
       <h2>How conduit fill is figured</h2>
       <p>Add up the cross-section area of every wire from NEC Chapter 9 Table 5, then divide by the conduit's inside area from Table 4. Chapter 9 Table 1 sets the limit: 53% for one wire, 31% for two and 40% for three or more.</p>
       <p class="formula">Fill % = total wire area ÷ conduit area × 100</p>
-      <h2>What the examples do not cover</h2>
-      <p>The examples use THHN / THWN-2 wire areas from the 2023 NEC, which is what most branch circuits and feeders are pulled in. Other insulation types, nipples under 24 inches (60% fill) and derating for more than three current-carrying conductors are separate rules. Count the equipment ground as a wire. They are for estimating; the engineer of record and the inspector decide.</p>"""
+      <h2>Example: nine #10 THHN in EMT</h2>
+      <p>Nine #10 THHN wires take 9 × 0.0211 = {n2(ex['wire_area'], 4)} in². In 1/2″ EMT that is {n2(ex2['pct'], 1)}% full, over the 40% limit. In {ex['trade_size']}″ EMT it is {n2(ex['pct'], 1)}%, so <strong>{ex['trade_size']}″ EMT</strong> is the smallest that works.</p>
+      <h2>What this does not cover</h2>
+      <p>These examples use THHN / THWN-2 wire areas, which is what most branch circuits and feeders are pulled in. Other insulation types, bare grounds, nipples under 24 inches (60% fill) and derating for more than three current-carrying conductors are separate rules. Count the equipment ground as a wire.</p>"""
     faq = [
         ("How many #12 wires fit in 1/2 inch EMT?",
-         f"{max12} #12 THHN wires fit in 1/2 inch EMT at the 40% fill limit."),
+         f"{max(n for n in range(1, 40) if mepcalc.conduit_fill('EMT', [('12', n)], '1/2')['ok'])} #12 THHN wires fit in 1/2 inch EMT at the 40% fill limit."),
         ("What is the 40% conduit fill rule?",
          "NEC Chapter 9 Table 1 limits conduit with three or more wires to 40% of its inside area. One wire may fill 53% and two wires 31%."),
-        ("How do I run my own numbers?",
-         "Get QuantiSheet. Its Electrical calculator does conduit fill for EMT, PVC and rigid, plus voltage drop and wire size, and it measures conduit runs right off your PDF plans."),
+        ("Does it work for PVC and rigid conduit?",
+         "Yes. In QuantiSheet, pick EMT, PVC Schedule 40 or rigid (RMC). Each uses its own inside areas from NEC Chapter 9 Table 4."),
+        ("Can I measure conduit runs off a PDF plan?",
+         "Yes. Open the electrical plan in QuantiSheet, set the scale, and trace the runs to get the lengths."),
     ]
     return dict(
         slug="conduit-fill",
-        title="Conduit Fill Calculator for EMT, PVC & Rigid (NEC Chapter 9) | QuantiSheet",
-        desc=f"Worked conduit fill examples from NEC 2023 Chapter 9: {max12} #12 THHN fit in 1/2 inch EMT. See EMT, PVC and rigid, then run your own numbers in QuantiSheet.",
-        kicker="Conduit fill calculator", h1="Conduit Fill Calculator (NEC Chapter 9)",
-        lede="Click an example to see the conduit size and how full it is against the NEC limit. To run your own numbers, get QuantiSheet.",
-        examples=conduit_examples(), body=body, faq=faq,
-        cta="Run your own conduit fill, voltage drop and wire size, and measure the runs off your PDF plans, in QuantiSheet.")
+        title="Conduit Fill Calculator for EMT, PVC & Rigid (NEC Chapter 9)",
+        desc="Conduit fill worked out for EMT and PVC with THHN wire, using NEC 2023 Chapter 9 Tables 1, 4 and 5. See the examples, then run your own in QuantiSheet.",
+        h1="Conduit Fill Calculator (NEC Chapter 9)",
+        lede="Pick an example to see the wires that go in and the conduit size and fill that come out. To run your own pull, use the conduit fill calculator in QuantiSheet.",
+        cta="Size your own conduit runs in QuantiSheet, along with voltage drop and wire size.",
+        examples=examples, body=body, faq=faq)
 
 
-# ------------------------------------------------------- markup / margin
-
-def markup_margin(cost, mode, value):
-    """Price from cost and a markup on cost, a margin on price, or a given
-    price; {price, profit, markup, margin} with the percentages 0-100."""
-    if mode == "markup":
-        price = cost * (1 + value / 100)
-    elif mode == "margin":
-        price = cost / (1 - value / 100)
-    else:
-        price = value
-    profit = price - cost
-    return {"price": price, "profit": profit, "markup": profit / cost * 100, "margin": profit / price * 100}
-
-
-def margin_examples():
-    out = []
-
-    def one(title, cost, mode, value):
-        r = markup_margin(cost, mode, value)
-        given = {"markup": ("Markup", f"{n(value)}%"), "margin": ("Margin", f"{n(value)}%"),
-                 "price": ("Selling price", f"${n(value, 2)}")}[mode]
-        got = [("Selling price", f"${r['price']:,.2f}"), ("Gross profit", f"${r['profit']:,.2f}"),
-               ("Markup on cost", f"{r['markup']:.2f}%"), ("Margin on price", f"{r['margin']:.2f}%")]
-        out.append(ex(title, [("Cost", f"${cost:,.2f}"), given], got))
-
-    one("$10,000 of cost with a 25% markup", 10000, "markup", 25)
-    one("$10,000 of cost at a 25% margin", 10000, "margin", 25)
-    one("What margin is a $48,500 bid on $40,000?", 40000, "price", 48500)
-    one("A $120,000 sub bid with a 15% markup", 120000, "markup", 15)
-    return out
-
-
+# ---- markup / margin
 def margin_page():
     rows = "".join(f"<tr><td>{m}%</td><td>{m / (100 + m) * 100:.1f}%</td><td>{1 + m / 100:.2f}</td></tr>"
                    for m in (10, 15, 20, 25, 30, 35, 40, 50, 75, 100))
+
+    def bid(tab, cost, mode, value):
+        price = {"markup": lambda: cost * (1 + value / 100), "margin": lambda: cost / (1 - value / 100),
+                 "price": lambda: value}[mode]()
+        known = {"markup": ("Markup", f"{value}%"), "margin": ("Margin", f"{value}%"),
+                 "price": ("Selling price", f"${value:,.2f}")}[mode]
+        profit = price - cost
+        return example(
+            tab, [("Your cost", f"${cost:,.2f}"), known], "Selling price", f"${price:,.2f}",
+            rows=[("Gross profit", f"${profit:,.2f}"), ("Markup, on cost", f"{profit / cost * 100:.2f}%"),
+                  ("Margin, on price", f"{profit / price * 100:.2f}%")],
+            note="Markup is profit divided by cost. Margin is profit divided by the selling price.")
+
+    examples = [
+        bid("25% markup", 10000, "markup", 25),
+        bid("25% margin", 10000, "margin", 25),
+        bid("Known price", 48000, "price", 60000),
+    ]
     body = f"""
       <h2>Markup vs margin</h2>
       <p>Both start from the same profit, the selling price minus your cost. Markup divides it by the cost; margin divides it by the price. A contractor who wants a 25% margin and adds 25% to cost comes up short: a 25% markup is only a 20% margin.</p>
       <p class="formula">Markup = profit ÷ cost &nbsp;·&nbsp; Margin = profit ÷ price<br>Price from margin = cost ÷ (1 − margin)</p>
+      <h2>Example: $10,000 of cost</h2>
+      <p>With a 25% markup the price is $12,500, the profit is $2,500 and the margin is 20%. To earn a 25% margin on the same job, the price is $10,000 ÷ 0.75 = <strong>$13,333.33</strong>, a 33.3% markup.</p>
       <h2>Markup to margin chart</h2>
       <div class="table-wrap"><table class="conv"><thead><tr><th>Markup</th><th>Margin</th><th>Multiply cost by</th></tr></thead><tbody>{rows}</tbody></table></div>
       <p>Overhead comes out of the margin before any of it is profit, so set the margin you need to cover overhead first, then convert it to a markup for your estimate.</p>"""
     faq = [
-        ("What margin is a 20% markup?", "A 20% markup is a 16.7% margin. Margin = markup ÷ (1 + markup)."),
-        ("What markup do I need for a 20% margin?", "A 25% markup. Markup = margin ÷ (1 − margin)."),
+        ("What margin is a 20% markup?",
+         "A 20% markup is a 16.7% margin. Margin = markup ÷ (1 + markup)."),
+        ("What markup do I need for a 20% margin?",
+         "A 25% markup. Markup = margin ÷ (1 − margin)."),
         ("Why is margin always lower than markup?",
          "Margin divides the profit by the selling price, which is bigger than the cost that markup divides by."),
-        ("How do I run my own numbers?",
-         "Get QuantiSheet. Its estimate adds overhead and profit to your takeoff and shows the markup and margin on the bid."),
+        ("Can QuantiSheet add markup to an estimate?",
+         "Yes. QuantiSheet's estimate adds overhead and profit to the takeoff."),
     ]
     return dict(
         slug="markup-margin",
-        title="Markup vs Margin Calculator for Contractors | QuantiSheet",
-        desc="Worked markup and margin examples for contractors: a 25% markup is only a 20% margin. See the price for any margin and a markup to margin chart, then price your own bids in QuantiSheet.",
-        kicker="Markup and margin calculator", h1="Markup and Margin Calculator",
-        lede="Click an example to see the selling price, profit, markup and margin. To price your own bids, get QuantiSheet.",
-        examples=margin_examples(), body=body, faq=faq,
-        cta="Price your own bids, with overhead and profit on top of your takeoff, in QuantiSheet.")
+        title="Markup vs Margin Calculator for Contractors",
+        desc="Markup vs margin for contractors: worked examples of selling price and profit from cost, plus a markup to margin chart. Price your own bids in QuantiSheet.",
+        h1="Markup and Margin Calculator",
+        lede="Pick an example to see what a markup or a margin does to the price. To price your own bid, build the estimate in QuantiSheet.",
+        cta="Price your own bids in QuantiSheet. The estimate adds overhead and profit and shows the margin by trade.",
+        examples=examples, body=body, faq=faq)
 
 
-# ------------------------------------------------------------ PDF scale
+# ---- PDF scale checker
+def scale_check(stated, known_ft, measured_in):
+    """Scales are paper inches per real foot: 1/4" = 1'-0" is 0.25."""
+    actual = measured_in / known_ft
+    ratio = actual / stated
+    return dict(expected=known_ft * stated, actual=actual, ratio=ratio, correction=1 / ratio,
+                at_scale=abs(ratio - 1) <= 0.02, half_size=abs(ratio - 0.5) <= 0.02)
 
-def scale_check(in_per_ft, feet, measured_in):
-    """How a known dimension measures against the printed scale."""
-    ratio = measured_in / (feet * in_per_ft)
-    return {"expected": feet * in_per_ft, "ratio": ratio, "real": measured_in / feet,
-            "at_scale": abs(ratio - 1) <= 0.02}
+
+def sheet_fit(drawn, page):
+    """How much a sheet drawn for one paper size shrinks on another, fit to page."""
+    return min(b / a for a, b in zip(sorted(drawn), sorted(page)))
 
 
-def scale_examples():
-    out = []
-
-    def known(title, scale_label, in_per_ft, feet, measured, measured_label, real_label):
-        r = scale_check(in_per_ft, feet, measured)
-        got = [("Should measure", f"{n(r['expected'], 3)}″"), ("Printed at", f"{r['ratio'] * 100:.1f}%"),
-               ("Real scale", real_label(r["real"])), ("Multiply scaled lengths by", f"× {n(1 / r['ratio'], 3)}")]
-        out.append(ex(title, [("Scale on the sheet", scale_label), ("Dimension says", f"{n(feet)}′-0″"),
-                              ("It measures", measured_label)], got))
-
-    known("A 10′ dimension measures 1-1/4″ on a 1/4″ sheet", '1/4" = 1\'-0"', 0.25, 10, 1.25, "1-1/4″",
-          lambda r: '1/8" = 1\'-0" (half size)')
-    known("A 20′ dimension measures 5″ on a 1/4″ sheet", '1/4" = 1\'-0"', 0.25, 20, 5.0, "5″",
-          lambda r: '1/4" = 1\'-0" (at scale)')
-    known("A 30′ dimension measures 7-1/8″ (fit to page)", '1/4" = 1\'-0"', 0.25, 30, 7.125, "7-1/8″",
-          lambda r: f"{r:.3f}″ per foot, not a standard scale")
-    known("A 100′ dimension measures 2-1/2″ on a 1″ = 20′ site plan", "1\" = 20'", 1 / 20, 100, 2.5, "2-1/2″",
-          lambda r: "1\" = 40' (half size)")
-    f = min(11 / 24, 17 / 36)
-    out.append(ex("A 24 × 36 sheet printed on 11 × 17",
-                  [("Drawn for", "ARCH D, 24 × 36 in"), ("Printed on", "Tabloid, 11 × 17 in"),
-                   ("Scale on the sheet", '1/4" = 1\'-0"')],
-                  [("Shrunk to", f"{f * 100:.1f}%"), ("1/4″ now measures", f"{0.25 * f:.3f}″ per foot"),
-                   ("Result", "Not a standard scale: set it from a known dimension")]))
-    return out
+def nearest_scale(in_per_ft):
+    """The named scale within 2% of it, or None."""
+    d, label = min((abs(math.log(v / in_per_ft)), label) for _, group in SCALES for label, v in group)
+    return label if d <= math.log(1.02) else None
 
 
 def scale_page():
-    body = """
+    quarter = '1/4" = 1\'-0"'
+
+    def known(tab, feet, measured, shown):
+        r = scale_check(1 / 4, feet, measured)
+        real = nearest_scale(r["actual"])
+        real = real or f"{r['actual']:.3f}″ per foot"
+        if r["at_scale"]:
+            verdict = "At scale. The printed scale can be trusted."
+        elif r["half_size"]:
+            verdict = f"This is a half-size set. {quarter} now measures as {real}."
+        else:
+            verdict = f"Not at {quarter}. Calibrate before you take anything off."
+        return example(
+            tab, [("Scale printed on the sheet", quarter), ("A dimension says", f"{feet}′-0″"), ("It measures", shown)],
+            "The sheet is printed at", f"{r['ratio'] * 100:.1f}%", verdict=verdict, over=not r["at_scale"],
+            rows=[("Should measure", f"{n2(r['expected'], 3)}″"), ("Real scale of this sheet", real),
+                  ("Multiply scaled lengths by", f"× {r['correction']:.4f}")],
+            note="Within 2% counts as at scale. Paper stretches, and printers shrink pages to fit their margins.")
+
+    fit = sheet_fit((24, 36), (11, 17))
+    examples = [
+        known("Half size", 10, 1.25, "1-1/4″"),
+        known("At scale", 20, 5, "5″"),
+        known("Shrunk to fit", 20, 4.6875, "4-11/16″"),
+        example("24 × 36 on 11 × 17",
+                [("Scale printed on the sheet", quarter), ("Drawn for", "ARCH D, 24 × 36 in"), ("Printed on", "Tabloid, 11 × 17 in")],
+                "The sheet is printed at", f"{fit * 100:.1f}%", over=True,
+                verdict="Shrunk to fit the page. The printed scale is wrong on this sheet.",
+                rows=[("1/4″ per foot now measures", f"{fit / 4:.3f}″"),
+                      ("Multiply scaled lengths by", f"× {1 / fit:.4f}")],
+                note="Set the scale on a known dimension instead of the scale in the title block."),
+    ]
+    ex = 10 * 0.25
+    body = f"""
       <h2>Why plan sheets come out of scale</h2>
-      <p>A sheet drawn at 1/4″ = 1′-0″ on 24 × 36 paper is only at that scale when it is printed or viewed at full size. Print it on 11 × 17 and it is about 46%. Half-size sets change 1/4″ to 1/8″. "Fit to page" in a print dialog and PDFs saved from a scan can shrink a sheet by a few percent, which is enough to throw off a takeoff.</p>
+      <p>A sheet drawn at 1/4″ = 1′-0″ on 24 × 36 paper is only at that scale when it is printed or viewed at full size. Print it on 11 × 17 and it is about 46%. Half-size sets on 12 × 18 or 11 × 17 change 1/4″ to 1/8″. "Fit to page" in a print dialog and PDFs saved from a scan can shrink a sheet by a few percent, which is enough to throw off a takeoff.</p>
+      <h2>Example: a 10′-0″ dimension that measures 1-1/4″</h2>
+      <p>At 1/4″ = 1′-0″, 10 feet should measure {n2(ex)}″. It measures 1-1/4″, so the sheet is at 50%: a half-size set, and the real scale is 1/8″ = 1′-0″. Multiply anything you scale at 1/4″ by 2, or better, measure with the right scale.</p>
       <p class="formula">Printed at = measured ÷ (dimension in feet × scale in inches per foot)</p>
-      <h2>How to check a sheet</h2>
-      <p>Pick a dimension written on the sheet, like a 10′-0″ grid line, and measure it. If it measures what the printed scale says, the sheet is at scale. Within 2% counts, because paper stretches. If not, divide to find what the sheet was printed at.</p>
       <h2>Skip the scale ruler</h2>
-      <p>In QuantiSheet you set the scale by clicking the two ends of a known dimension, so a half-size or shrunk PDF measures right anyway.</p>"""
+      <p>In QuantiSheet you set the scale by clicking the two ends of a known dimension, so a half-size or shrunk PDF measures right anyway. It runs on Windows, iPhone, iPad, Android, Linux and in the browser.</p>"""
     faq = [
         ("How do I know if my PDF drawing is to scale?",
-         "Measure a dimension that is written on the sheet. If it measures what the printed scale says it should, the sheet is at scale. If not, the sheet was printed bigger or smaller."),
+         "Measure a dimension that is written on the sheet. If it measures what the printed scale says it should, the sheet is at scale. If not, divide what it measures by what it should measure: that is how much the sheet was shrunk."),
         ("What scale is a half-size set?",
          "Half the printed scale. A 1/4 inch = 1 foot sheet printed half size is 1/8 inch = 1 foot."),
         ("What happens when a 24 × 36 sheet is printed on 11 × 17?",
-         "It shrinks to about 46%, so 1/4 inch = 1 foot is not at any standard scale. Set the scale from a known dimension instead of trusting the printed one."),
-        ("How do I check my own PDF?",
-         "Get QuantiSheet. Open the PDF, click the two ends of a known dimension to set the scale, and every measurement after that is right."),
+         "It shrinks to about 46%, so 1/4 inch = 1 foot measures a little under 1/8 inch per foot. Calibrate on a known dimension instead of trusting the printed scale."),
+        ("Is my PDF uploaded?",
+         "No. QuantiSheet opens your PDF on your own device."),
     ]
     return dict(
         slug="pdf-scale-checker",
-        title="PDF Scale Checker: Is My Drawing to Scale? | QuantiSheet",
-        desc="Worked examples of checking a plan's scale: half-size sets, 24 × 36 sheets on 11 × 17, and fit-to-page shrink. Then set the scale on your own PDF in QuantiSheet.",
-        kicker="PDF scale checker", h1="PDF Scale Checker: Is My Drawing to Scale?",
-        lede="Click an example to see how a sheet that's half size, shrunk to fit or on the wrong paper gets caught. To check your own PDF, get QuantiSheet.",
-        examples=scale_examples(), body=body, faq=faq,
-        cta="Open your own PDF and set the scale from any known dimension in QuantiSheet.")
+        title="PDF Scale Checker: Is My Drawing to Scale?",
+        desc="How to tell if a construction plan is at scale, half size or shrunk to fit: worked examples from a known dimension and the page size. Check your own in QuantiSheet.",
+        h1="PDF Scale Checker: Is My Drawing to Scale?",
+        lede="Pick an example to see how one known dimension shows whether a sheet is at scale, half size or shrunk to fit. QuantiSheet checks your own plans and warns you when a sheet looks reduced.",
+        cta="Check your own plans in QuantiSheet. It reads the scale on each sheet and warns you when one looks reduced.",
+        examples=examples, body=body, faq=faq)
 
 
 # ------------------------------------------------------------- template
@@ -384,26 +427,43 @@ def absolutize(chunk):
         attr, url = m.group(1), m.group(2)
         if re.match(r"(?:[a-z]+:|/|#)", url):
             return m.group(0)
-        url = re.sub(r"^/index\.html", "/", "/" + url)
+        url = "/" + url
+        url = re.sub(r"^/index\.html", "/", url)
         return f'{attr}="{url}"'
     return re.sub(r'\b(href|src)="([^"]*)"', fix, chunk)
 
 
-def calc_footer_row():
-    links = "".join(f'      <a href="/tools/{slug}/">{e(name)}</a>\n' for slug, name, _ in TOOLS)
-    return ('    <nav class="foot-links" aria-label="Calculator examples">\n'
-            f'      <a href="/tools/">{FOOTER_LABEL}</a>\n' + links + "    </nav>\n")
+def calc_footer_row(prefix="/tools/"):
+    links = "".join(f'      <a href="{prefix}{slug}/">{e(name)}</a>\n' for slug, name, _ in TOOLS)
+    return ('    <nav class="foot-links" aria-label="Calculators">\n'
+            f'      <a href="{prefix}">Calculators</a>\n' + links + "    </nav>\n")
 
 
 def add_calc_footer(page):
-    # an earlier build's "Free calculators" row is replaced, not doubled
-    page = re.sub(r'    <nav class="foot-links" aria-label="(?:Free calculators|Calculator examples)">.*?</nav>\n',
-                  "", page, flags=re.S)
+    # a page built before has the row already: write it fresh
+    page = re.sub(r'    <nav class="foot-links" aria-label="(?:Free c|C)alculators">.*?</nav>\n', "", page, flags=re.S)
     m = re.search(r'(    <nav class="foot-links" aria-label="Guides">.*?</nav>\n)', page, re.S)
     if not m:
         m = re.search(r'(    <nav class="foot-links" aria-label="Footer">.*?</nav>\n)', page, re.S)
     assert m, "no footer links to add the calculators row after"
     return page[:m.end()] + calc_footer_row() + page[m.end():]
+
+
+CTA_JS_WAS = """  var path = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+  var home = path === "index.html" || path === "index";
+"""
+CTA_JS_NOW = """  var home = /^\\/(index(\\.html)?)?$/i.test(location.pathname);
+"""
+
+
+def fix_cta_js(js):
+    """The site's download buttons took /tools/<slug>/ for the home page and
+    pointed Android and Linux at #android and #linux, which only the home
+    page has."""
+    if CTA_JS_NOW in js:
+        return js
+    assert js.count(CTA_JS_WAS) == 1, "js/all-cta.js changed: check how it finds the home page"
+    return js.replace(CTA_JS_WAS, CTA_JS_NOW)
 
 
 class Template:
@@ -413,7 +473,9 @@ class Template:
         head_links = re.search(r'(<meta name="theme-color".*?<link rel="stylesheet"[^>]*>)', src, re.S).group(1)
         self.head_links = absolutize(head_links)
         self.top = absolutize(src[src.index("<body>"):src.index('<main id="content"')])
-        self.foot = add_calc_footer(absolutize(src[src.index("</main>") + len("</main>"):]))
+        foot = src[src.index("</main>") + len("</main>"):]
+        foot = add_calc_footer(absolutize(foot))
+        self.foot = re.sub(r"(/js/all-cta\.js)[^\"]*", rf"\1?v={V}", foot)
 
     def page(self, url, title, desc, ld, main):
         return f"""<!DOCTYPE html>
@@ -448,27 +510,6 @@ class Template:
 {self.foot}"""
 
 
-def get_block(text):
-    """The call to action. Replace this block's HTML with a sign-up form
-    when there is one; nothing else on the pages points at it."""
-    return f"""      <div class="get-qs" id="get-quantisheet">
-        <p>{e(text)}</p>
-        <a class="cta big" href="{GET_URL}">{GET_LABEL}</a>
-      </div>"""
-
-
-def examples_html(examples):
-    def dl(pairs):
-        return "<dl>" + "".join(f"<dt>{e(k)}</dt><dd>{e(v)}</dd>" for k, v in pairs) + "</dl>"
-    return "".join(
-        f'      <details class="example"{" open" if i == 0 else ""}>\n'
-        f"        <summary>{e(x['title'])}</summary>\n"
-        '        <div class="ex-body">'
-        f'<div class="ex-col ex-in"><p class="ex-head">What was typed</p>{dl(x["typed"])}</div>'
-        f'<div class="ex-col ex-out"><p class="ex-head">What the calculator gives</p>{dl(x["got"])}</div>'
-        "</div>\n      </details>\n" for i, x in enumerate(examples))
-
-
 def faq_html(faq):
     return "".join(
         f'      <details class="faq">\n        <summary>{e(q)}</summary>\n'
@@ -477,29 +518,35 @@ def faq_html(faq):
 
 def crumbs_ld(items):
     return {"@type": "BreadcrumbList", "itemListElement": [
-        {"@type": "ListItem", "position": i + 1, "name": nm, "item": u} for i, (nm, u) in enumerate(items)]}
+        {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(items)]}
+
+
+def cta(line):
+    return (f'<div class="pdf-cta">\n        <p>{e(line)}</p>\n'
+            f'        <a class="cta big" href="{GET}">{CTA}</a>\n      </div>')
 
 
 def build_tool(t, p):
     url = f"{BASE}/tools/{p['slug']}/"
-    name = next(nm for s, nm, _ in TOOLS if s == p["slug"])
+    name = next(n for s, n, _ in TOOLS if s == p["slug"])
     ld = {"@context": "https://schema.org", "@graph": [
+        {"@type": "WebPage", "name": p["h1"], "url": url, "description": p["desc"],
+         "publisher": {"@type": "Organization", "name": "Allstate Services LLC", "url": BASE + "/"}},
         {"@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
             for q, a in p["faq"]]},
-        crumbs_ld([("QuantiSheet", BASE + "/"), (FOOTER_LABEL, BASE + "/tools/"), (name, url)]),
+        crumbs_ld([("QuantiSheet", BASE + "/"), ("Calculators", BASE + "/tools/"), (name, url)]),
     ]}
-    others = "".join(f'<li><a href="/tools/{s}/"><h3>{e(nm)}</h3></a><p>{e(d)}</p></li>'
-                     for s, nm, d in TOOLS if s != p["slug"])
+    others = "".join(
+        f'<li><a href="/tools/{s}/"><h3>{e(n)}</h3></a><p>{e(d)}</p></li>'
+        for s, n, d in TOOLS if s != p["slug"])
     main = f"""  <section class="band calc-hero" id="overview">
     <div class="wrap">
-      <p class="kicker"><a href="/tools/">{FOOTER_LABEL}</a> · {e(p['kicker'])}</p>
+      <p class="kicker"><a href="/tools/">Calculators</a> · Worked examples</p>
       <h1>{e(p['h1'])}</h1>
       <p class="lede">{e(p['lede'])}</p>
-      <h2 class="ex-title">Examples</h2>
-      <div class="examples">
-{examples_html(p['examples'])}      </div>
-{get_block(p['cta'])}
+      {examples_html(p['examples'])}
+      {cta(p['cta'])}
     </div>
   </section>
   <section class="band band-ash">
@@ -523,22 +570,22 @@ def build_tool(t, p):
 
 def build_hub(t):
     url = f"{BASE}/tools/"
-    title = "Construction Calculator Examples: Concrete, Drywall, Conduit Fill & More | QuantiSheet"
-    desc = ("Worked examples from QuantiSheet's construction calculators: concrete yardage, drywall sheets, "
-            "conduit fill, markup and margin, and checking a PDF's scale.")
+    title = "Construction Calculators: Concrete, Drywall, Conduit Fill & More"
+    desc = ("Worked examples from QuantiSheet: concrete yardage, drywall sheets, conduit fill, markup and margin, "
+            "and checking a PDF's scale. Run your own numbers in QuantiSheet.")
     ld = {"@context": "https://schema.org", "@graph": [
         {"@type": "CollectionPage", "name": "Construction calculator examples", "url": url, "description": desc,
-         "hasPart": [{"@type": "WebPage", "name": nm, "url": f"{BASE}/tools/{s}/"} for s, nm, _ in TOOLS]},
-        crumbs_ld([("QuantiSheet", BASE + "/"), (FOOTER_LABEL, url)]),
+         "hasPart": [{"@type": "WebPage", "name": n, "url": f"{BASE}/tools/{s}/"} for s, n, _ in TOOLS]},
+        crumbs_ld([("QuantiSheet", BASE + "/"), ("Calculators", url)]),
     ]}
-    items = "".join(f'<li><a href="/tools/{s}/"><h2>{e(nm)}</h2></a><p>{e(d)}</p></li>' for s, nm, d in TOOLS)
+    items = "".join(f'<li><a href="/tools/{s}/"><h2>{e(n)}</h2></a><p>{e(d)}</p></li>' for s, n, d in TOOLS)
     main = f"""  <section class="band calc-hero" id="overview">
     <div class="wrap">
-      <p class="kicker">{FOOTER_LABEL}</p>
-      <h1>Construction Calculator Examples</h1>
-      <p class="lede">See how QuantiSheet's calculators work it out, with worked examples for estimators, contractors and electricians. To run your own numbers, get QuantiSheet.</p>
+      <p class="kicker">Worked examples</p>
+      <h1>Construction Calculators</h1>
+      <p class="lede">See what goes in and what comes out, for estimators, contractors and electricians. To run your own numbers, get QuantiSheet.</p>
       <ul class="tool-list">{items}</ul>
-{get_block("Concrete, drywall, conduit fill and dozens more calculators, plus takeoff right off your PDF plans, are in QuantiSheet.")}
+      {cta("Run your own numbers in QuantiSheet, right next to the plans you take them from.")}
     </div>
   </section>"""
     return t.page(url, title, desc, ld, main)
@@ -551,11 +598,9 @@ def add_to_sitemap(xml):
     return xml.replace("</urlset>", add + "</urlset>", 1)
 
 
-PAGES = (concrete_page, drywall_page, conduit_page, margin_page, scale_page)
-
-
 def main(site, out):
     t = Template(site)
+    os.makedirs(os.path.join(out, "tools"), exist_ok=True)
 
     def write(rel, text):
         path = os.path.join(out, rel)
@@ -563,11 +608,12 @@ def main(site, out):
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
 
-    for page in PAGES:
-        p = page()
+    for p in (concrete_page(), drywall_page(), conduit_page(), margin_page(), scale_page()):
         write(f"tools/{p['slug']}/index.html", build_tool(t, p))
     write("tools/index.html", build_hub(t))
     shutil.copyfile(os.path.join(HERE, "tools.css"), os.path.join(out, "tools", "tools.css"))
+    with open(os.path.join(site, "js", "all-cta.js"), encoding="utf-8") as f:
+        write("js/all-cta.js", fix_cta_js(f.read()))
     with open(os.path.join(site, "sitemap.xml"), encoding="utf-8") as f:
         write("sitemap.xml", add_to_sitemap(f.read()))
     for name in sorted(os.listdir(site)):

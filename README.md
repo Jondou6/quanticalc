@@ -29,7 +29,7 @@ tools/example_page.py  calc.quantisheet.com's page: an example of every calculat
 tools/build_web.py   builds dist/web, the examples site; with --app, the phone
             apps' contents (fetches Pyodide 0.29.5, checks its sha256)
 tools/site_calculators/  the calculator example pages on quantisheet.com/tools/
-            (worked examples computed by the engine; no calculators on the site)
+            (worked examples only, computed by the engine at build time)
 tests/
 ```
 
