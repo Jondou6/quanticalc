@@ -11,11 +11,10 @@ from quanticalc import __version__
 from quanticalc.ui import webcalc
 
 SOFTWARE = "https://quantisheet.com/#platforms"
-APPS = "https://github.com/Jondou6/quanticalc/releases/latest/download/QuantiCalc-"
-APP_FILES = [("Windows", "Windows.zip"), ("Mac", "Mac.zip"), ("Linux", "Linux.tar.gz"), ("Android", "Android.apk")]
+SIGN_UP = "https://quantiops.com/app/?signup#calculators"
 TITLE = "QuantiCalc: construction calculator examples"
 DESC = ("Worked examples from QuantiSheet's construction calculators: concrete, brick and block, rebar, roofing, "
-        "drywall, paint, earthwork, framing and more. Get QuantiSheet or the QuantiCalc app to run your own numbers.")
+        "drywall, paint, earthwork, framing and more. Sign up to run your own numbers.")
 
 
 def e(s):
@@ -71,11 +70,10 @@ def card_example(card, tabs):
 
 
 def get_block():
-    apps = "".join(f'<a href="{APPS}{f}">{n}</a>' for n, f in APP_FILES)
     return ('<div class="get"><b>Use it with your own numbers.</b>'
-            "<p>The calculators are in QuantiSheet and in the QuantiCalc app.</p>"
-            f'<div class="btns"><a class="btn" href="{SOFTWARE}">Get QuantiSheet</a>'
-            f"<span>QuantiCalc app:</span>{apps}</div></div>")
+            "<p>The calculators are in QuantiSheet and in QuantiOps. Sign up for QuantiOps to use them in your browser.</p>"
+            f'<div class="btns"><a class="btn" href="{SIGN_UP}">Sign up</a>'
+            f'<a href="{SOFTWARE}">Get QuantiSheet</a></div></div>')
 
 
 def page():
