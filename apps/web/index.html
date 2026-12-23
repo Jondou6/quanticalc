@@ -28,8 +28,19 @@
   <section id="home" hidden>
     <h1>Calculators</h1>
     <p class="sub">Choose one. The answer appears as you type.</p>
+    <button id="listbtn" type="button" class="listbtn" hidden></button>
     <input id="search" type="search" placeholder="Search - tile, stucco, rebar, convert" autocomplete="off" aria-label="Search calculators">
     <div id="cards" class="cards"></div>
+  </section>
+  <section id="list" hidden>
+    <h1>My list</h1>
+    <p class="sub">Answers you added, kept on this device. Copy or share them all at once.</p>
+    <ol id="litems" class="litems"></ol>
+    <div class="actions">
+      <button id="lclear" type="button" class="alt">Clear</button>
+      <button id="lshare" type="button" class="go" hidden>Share</button>
+      <button id="lcopy" type="button" class="go">Copy all</button>
+    </div>
   </section>
   <section id="keypad" hidden>
     <div class="kbar">
@@ -52,6 +63,11 @@
     <div id="ksci" class="kgrid sci" hidden></div>
     <div id="kbasic" class="kgrid basic"></div>
     <div id="kftin" class="kgrid ftin" hidden></div>
+    <div class="actions kact">
+      <button id="kadd" type="button" class="alt">Add to list</button>
+      <button id="kshare" type="button" class="alt" hidden>Share</button>
+      <button id="kcopy" type="button" class="go">Copy</button>
+    </div>
     <div class="khist" id="khist"></div>
   </section>
   <section id="calc" hidden>
@@ -59,6 +75,8 @@
     <div id="result" class="result" aria-live="polite"></div>
     <div id="rows" class="rows"></div>
     <div class="actions">
+      <button id="addlist" type="button" class="alt">Add to list</button>
+      <button id="share" type="button" class="alt" hidden>Share</button>
       <button id="copy" type="button" class="go">Copy Results</button>
     </div>
   </section>

@@ -121,6 +121,10 @@ def test_history_keeps_the_answers():
     p = FtInPad()
     press(p, ["1", "ft", "+", "6", "in", "="])
     assert p.state()["history"][0] == ("1' + 6\"", "1' 6\"")
+    assert p.state()["text"] == "1' + 6\" = 1' 6\" (1.5 ft, 18 in)"
+    p.press("AC")
+    assert press(p, ["3", "ft", "×", "4", "="])["text"] == "3' × 4 = 12'" \
+        " (12 ft, 144 in)"
 
 
 def test_quantity_guards():
@@ -150,7 +154,7 @@ def test_desktop_tab(qapp):
         t.key(k)
     assert t.display.text() == "12' 6-3/8\""
     assert "12' 6-3/8\"" in t.out.text() and "12.5312 ft" in t.out.text()
-    assert t.text().startswith("12' 6-3/8\" = 12' 6-3/8\" (12.5312 ft")
+    assert t.text() == "12' 6-3/8\" = 12' 6-3/8\" (12.5312 ft, 150.375 in)"
     t.denom.setCurrentIndex(1)                 # 1/4
     assert "12' 6-1/2\"" in t.out.text()
     t.set_mode("basic")

@@ -101,3 +101,13 @@ h1{margin:4px 0 2px;font-size:26px}
    (Dec 20: Concrete "blew up"). The old shorthand (16px plus inherit) was not valid CSS,
    so boxes fell back to 13px. Every box stays at 16px or more. */
 input,select,textarea{font-size:max(16px,1em)}
+/* My list (Dec 23) and the second-choice buttons beside Copy */
+.actions button.alt{background:var(--card2);border:1px solid var(--line2);box-shadow:none;color:var(--text)}
+.actions button.alt:hover{background:var(--raised)}
+.actions button:disabled{opacity:.45;cursor:default}
+.kact{margin:4px 0 4px}
+.listbtn{width:100%;min-height:44px;margin-bottom:12px;border:1px solid var(--acc);border-radius:10px;background:var(--soft);color:var(--acc-text);font:700 15px system-ui,sans-serif;cursor:pointer}
+.litems{margin:0;padding-left:22px}
+.litems li{padding:10px 0;border-top:1px solid var(--line)}
+.litems li span{white-space:pre-wrap}
+.litems li .x{float:right;margin-left:10px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;min-width:44px;min-height:32px}

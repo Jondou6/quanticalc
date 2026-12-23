@@ -163,10 +163,7 @@ class KeypadTab(QWidget):
         self.state = st
 
     def text(self):
-        st = self._pad().state()
-        if st.get("lines") and st["text"]:
-            return st["text"] + " (" + ", ".join(st["lines"]) + ")"
-        return st["text"]
+        return self._pad().state()["text"]
 
 
 def _esc(t):

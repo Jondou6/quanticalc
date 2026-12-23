@@ -342,7 +342,9 @@ class FtInPad:
         r.pop("quantity", None)
         return dict(r, expr=self.expr or "0", done=self.done,
                     denom=self.denom, history=self.history[:10],
-                    text=(f"{self.expr} = {r['value']}"
+                    text=(f"{self.expr} = {r['value']}" +
+                          (f" ({', '.join(r['lines'][:2])})"
+                           if r["lines"] else "")
                           if self.expr and r["error"] is None else ""))
 
     def press(self, key):

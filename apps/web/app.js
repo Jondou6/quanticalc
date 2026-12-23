@@ -17,7 +17,7 @@
     }
   } catch (e) { /* the web build keeps pinch zoom */ }
   const BASE = new URL(".", document.baseURI);
-  let py = null, busy = Promise.resolve(), state = null;
+  let py = null, busy = Promise.resolve(), state = null, listOpen = false;
 
   function say(t) { $("say").textContent = t; }
   function fail(e) {
@@ -89,12 +89,14 @@
     state = st;
     document.querySelectorAll(".units button").forEach((b) =>
       b.classList.toggle("on", b.dataset.u === st.units));
-    const home = st.page === "home", pad = st.page === "keypad";
+    const home = st.page === "home" && !listOpen, pad = st.page === "keypad";
     $("home").hidden = !home;
-    $("calc").hidden = home || pad;
+    $("list").hidden = !listOpen;
+    $("calc").hidden = st.page === "home" || pad;
     $("keypad").hidden = !pad;
     $("back").hidden = home;
-    $("units").hidden = st.page === "more" || pad;
+    if (listOpen) { drawList(); return; }
+    $("units").hidden = st.page === "more" || pad || listOpen;
     if (home) drawHome(st); else if (pad) drawKeypad(st);
     else if (st.page === "more") drawMore(st); else drawCalc(st);
   }
@@ -118,6 +120,7 @@
       box.dataset.n = String(st.cards.length);
     }
     filter();
+    drawListButton();
   }
 
   function filter() {
@@ -372,19 +375,94 @@
     call("tab", { i }).then((st) => { draw(st); window.scrollTo(0, 0); });
   }
 
+  // ---- My list (Dec 23): answers kept on this device to copy or share
+  // together, e.g. everything for one job
+  const LIST_KEY = "qcList", LIST_MAX = 100;
+  function loadList() {
+    try { const v = JSON.parse(localStorage.getItem(LIST_KEY) || "[]"); return Array.isArray(v) ? v : []; }
+    catch (e) { return []; }
+  }
+  function saveList(items) {
+    try { localStorage.setItem(LIST_KEY, JSON.stringify(items.slice(-LIST_MAX))); return true; }
+    catch (e) { return false; }
+  }
+  function currentTitle() {
+    if (!state) return "";
+    if (state.page === "keypad") return isFt() ? "Feet-Inch" : "Calculator";
+    if (state.page === "more") return state.title || "";
+    return (state.tabs || [])[state.tab] || "";
+  }
+  function listText(items) {
+    return items.map((it, i) => `${i + 1}. ${it.text}`).join("\n");
+  }
+  function flash(btn, msg) {
+    const was = btn.dataset.label || btn.textContent;
+    btn.dataset.label = was; btn.textContent = msg;
+    setTimeout(() => { btn.textContent = was; }, 1400);
+  }
+  async function copyText(btn, t) {
+    if (!t) { flash(btn, "Nothing to copy"); return; }
+    try { await navigator.clipboard.writeText(t); flash(btn, "Copied"); }
+    catch (e) { flash(btn, "Couldn't copy"); }
+  }
+  async function shareText(t, title) {
+    if (!t || !navigator.share) return;
+    try { await navigator.share({ title: title || "QuantiCalc", text: t }); } catch (e) { /* closed */ }
+  }
+  function addToList(btn) {
+    const t = (state && state.text) || "";
+    if (!t) { flash(btn, "Nothing to add"); return; }
+    const title = currentTitle();
+    const text = title && !t.startsWith(title) ? `${title} - ${t}` : t;
+    const items = loadList();
+    if (items.length && items[items.length - 1].text === text) { flash(btn, "Already added"); return; }
+    items.push({ text, at: Date.now() });
+    flash(btn, saveList(items) ? `Added (${Math.min(items.length, LIST_MAX)})` : "Couldn't save");
+    drawListButton();
+  }
+  function drawListButton() {
+    const n = loadList().length;
+    $("listbtn").hidden = !n;
+    $("listbtn").textContent = `My list \u00b7 ${n} answer${n === 1 ? "" : "s"}`;
+  }
+  function drawList() {
+    const items = loadList(), box = $("litems");
+    box.textContent = "";
+    items.forEach((it, i) => {
+      const li = document.createElement("li");
+      const t = document.createElement("span"); t.textContent = it.text;
+      const x = document.createElement("button");
+      x.type = "button"; x.className = "x"; x.textContent = "\u00d7";
+      x.setAttribute("aria-label", "Remove");
+      x.addEventListener("click", () => { const all = loadList(); all.splice(i, 1); saveList(all); drawList(); });
+      li.append(t, x); box.appendChild(li);
+    });
+    if (!items.length) { const p = document.createElement("p"); p.className = "sub"; p.textContent = "Nothing here yet. Tap Add to list under any answer."; box.appendChild(p); }
+    $("lcopy").disabled = $("lclear").disabled = !items.length;
+    document.title = "My list - QuantiCalc";
+  }
+  if (navigator.share) ["share", "kshare", "lshare"].forEach((id) => { $(id).hidden = false; });
+  $("listbtn").addEventListener("click", () => { listOpen = true; draw(state); window.scrollTo(0, 0); });
+  $("addlist").addEventListener("click", () => addToList($("addlist")));
+  $("kadd").addEventListener("click", () => addToList($("kadd")));
+  $("share").addEventListener("click", () => shareText(state && state.text, currentTitle()));
+  $("kshare").addEventListener("click", () => shareText(state && state.text, currentTitle()));
+  $("kcopy").addEventListener("click", () => copyText($("kcopy"), state && state.text));
+  $("lcopy").addEventListener("click", () => copyText($("lcopy"), listText(loadList())));
+  $("lshare").addEventListener("click", () => shareText(listText(loadList()), "QuantiCalc list"));
+  $("lclear").addEventListener("click", () => {
+    if (!confirm("Clear every answer from My list?")) return;
+    saveList([]); drawList(); drawListButton();
+  });
+
   // ---- the bar, search and Copy Results
-  $("back").addEventListener("click", () => call("home").then(draw));
+  $("back").addEventListener("click", () => { listOpen = false; call("home").then(draw); });
   $("search").addEventListener("input", filter);
   document.querySelectorAll(".units button").forEach((b) => b.addEventListener("click", () => {
     try { localStorage.setItem("qcUnits", b.dataset.u); } catch (e) { /* private mode */ }
     call("units", { u: b.dataset.u }).then(draw);
   }));
-  $("copy").addEventListener("click", async () => {
-    const t = (state && state.text) || "";
-    try { await navigator.clipboard.writeText(t); $("copy").textContent = "Copied"; }
-    catch (e) { $("copy").textContent = "Couldn't copy"; }
-    setTimeout(() => { $("copy").textContent = "Copy Results"; }, 1400);
-  });
+  $("copy").addEventListener("click", () => copyText($("copy"), state && state.text));
 
   const VERSION = document.querySelector('script[src^="app.js"]').src.split("v=")[1] || "";
 

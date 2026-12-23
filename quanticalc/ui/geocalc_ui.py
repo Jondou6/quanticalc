@@ -216,3 +216,46 @@ class CircleTab(_GeoTab):
               "chord")],
             "For a curved wall or form: mark the radius from a centre "
             "point, or lay out the chord and rise.")
+
+
+class ListDialog:
+    """My List on the desktop: the kept answers, with Copy All, Remove and
+    Clear. (Built on first use so the web build never needs it.)"""
+
+    def __new__(cls, parent=None):
+        from PySide6.QtWidgets import (QApplication, QDialog,
+                                       QDialogButtonBox, QLabel,
+                                       QListWidget, QVBoxLayout)
+        from ..engine import joblist
+
+        d = QDialog(parent)
+        d.setWindowTitle("My List")
+        d.resize(520, 420)
+        v = QVBoxLayout(d)
+        v.addWidget(QLabel("Answers you added. Copy them all at once, for "
+                           "an estimate, an email or a text."))
+        lw = QListWidget()
+        lw.setWordWrap(True)
+        v.addWidget(lw, 1)
+
+        def fill():
+            lw.clear()
+            for i, t in enumerate(joblist.load(), 1):
+                lw.addItem(f"{i}. {t}")
+            has = lw.count() > 0
+            copy.setEnabled(has)
+            clear.setEnabled(has)
+
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        copy = bb.addButton("Copy All", QDialogButtonBox.ActionRole)
+        rem = bb.addButton("Remove", QDialogButtonBox.ActionRole)
+        clear = bb.addButton("Clear", QDialogButtonBox.ActionRole)
+        copy.clicked.connect(
+            lambda: QApplication.clipboard().setText(joblist.as_text()))
+        rem.clicked.connect(lambda: (joblist.remove(lw.currentRow()), fill()))
+        clear.clicked.connect(lambda: (joblist.clear(), fill()))
+        bb.rejected.connect(d.reject)
+        v.addWidget(bb)
+        fill()
+        d.list_widget = lw
+        return d
