@@ -80,6 +80,8 @@ def test_no_calculator_files_are_shipped(out):
     ("conduit-fill", ["1/2″ EMT", "3/4″ EMT", "0.0532 in²", "Over the NEC limit"]),
     ("markup-margin", ["$12,500.00", "20.00%", "$13,333.33", "33.33%", "$12,000.00"]),
     ("pdf-scale-checker", ["50.0%", '1/8" = 1\'-0"', "100.0%", "93.8%", "45.8%", "× 2.0000"]),
+    ("feet-inches", ["17' 3-7/8\"", "8' 1-1/4\"", "128.13 sq ft", "133.33 cu ft", "4.94 cu yd", "15"]),
+    ("stairs", ["14", "of 7-5/8\"", "10' 10\"", "of 7-1/4\"", "21", "Risers are over 7.75"]),
 ])
 def test_answers(out, slug, answers):
     t = text(out, slug)

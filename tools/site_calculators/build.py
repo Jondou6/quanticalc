@@ -38,9 +38,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 
 from quanticalc.engine import calculators as calc  # noqa: E402
-from quanticalc.engine import mepcalc, sitecalc, tradecalc  # noqa: E402
+from quanticalc.engine import ftin, geocalc, mepcalc, sitecalc, tradecalc  # noqa: E402
 
-TODAY = "2026-12-21"
+TODAY = "2026-12-23"
 BASE = "https://quantisheet.com"
 V = "20261221b"                     # cache-buster on tools.css
 GET = "/#platforms"                 # the home page's downloads
@@ -82,6 +82,10 @@ TOOLS = [
      "The same cost priced by markup and by margin, and the difference between the two."),
     ("pdf-scale-checker", "PDF scale checker",
      "How one known dimension shows that a plan sheet is at scale, half size or shrunk to fit."),
+    ("feet-inches", "Feet and inches calculator",
+     "Feet, inches and fractions added, subtracted, multiplied and divided, with square feet and cubic yards."),
+    ("stairs", "Stair calculator",
+     "Risers, treads, total run and stringer length from the floor-to-floor height, checked against IRC and IBC limits."),
 ]
 
 
@@ -334,6 +338,102 @@ def margin_page():
         h1="Markup and Margin Calculator",
         lede="Pick an example to see what a markup or a margin does to the price. To price your own bid, build the estimate in QuantiSheet.",
         cta="Price your own bids in QuantiSheet. The estimate adds overhead and profit and shows the margin by trade.",
+        examples=examples, body=body, faq=faq)
+
+
+# ---- feet and inches (Dec 23: QuantiCalc 0.4.0's Feet-Inch keypad)
+def feet_inches_page():
+    def run(tab, typed, note=""):
+        r = ftin.evaluate(typed)
+        assert r["error"] is None, (typed, r["error"])
+        kind = {0: "A count", 1: "Length", 2: "Area", 3: "Volume"}[r["dim"]]
+        return example(tab, [("Typed", typed.replace("'", "′").replace('"', "″")), ("Round to", "1/16″")],
+                       kind, r["value"], rows=[(f"Also", x) for x in r["lines"][:4]], note=note)
+
+    examples = [
+        run("Add", "12' 6-3/8\" + 4' 9-1/2\"", "A fraction carries into inches, and 12 inches carry into a foot."),
+        run("Subtract", "16' − 7' 10-3/4\""),
+        run("Area", "12' 6\" × 10' 3\"", "Length × length is square feet."),
+        run("Volume", "20' × 20' × 4\"", "Length × length × length is cubic feet and cubic yards: this is a 4-inch slab."),
+        run("Count", "20' ÷ 16\"", "A length divided by a length is a count: 15 spaces at 16 inches, so 16 studs."),
+    ]
+    add = ftin.evaluate("12' 6-3/8\" + 4' 9-1/2\"")
+    body = f"""
+      <h2>How to add feet and inches</h2>
+      <p>Add the fractions first, then the inches, then the feet. Whenever the inches reach 12, carry a foot. 6-3/8″ + 9-1/2″ is 15-7/8″, which is 1′ 3-7/8″, so 12′ 6-3/8″ + 4′ 9-1/2″ = <strong>{add['value'].replace("'", "′").replace('"', "″")}</strong>.</p>
+      <p class="formula">Decimal feet = feet + (inches + fraction) ÷ 12</p>
+      <h2>Area and volume from feet and inches</h2>
+      <p>Turn each length into decimal feet and multiply. 12′ 6″ × 10′ 3″ is 12.5 × 10.25 = 128.13 square feet. Divide cubic feet by 27 for cubic yards.</p>
+      <h2>Rounding to a tape measure</h2>
+      <p>Answers are worked out exactly and only rounded when shown, to the nearest 1/16″ unless you pick 1/2″ to 1/64″. So a long chain of additions doesn't pick up rounding errors along the way.</p>"""
+    faq = [
+        ("How do I add feet and inches with fractions?",
+         "Add the fractions, then the inches, then the feet, and carry a foot each time the inches reach 12. QuantiSheet's Feet-Inch keypad does it as you type."),
+        ("How do I turn inches into decimal feet?",
+         "Divide by 12. 6-3/8 inches is 6.375 ÷ 12 = 0.53125 feet."),
+        ("How many square feet is 12 ft 6 in by 10 ft 3 in?",
+         "128.13 square feet: 12.5 × 10.25."),
+        ("Can it read metric too?",
+         "Yes. Type 3m, 30cm or 250mm and it shows the answer in feet and inches, and in metres and millimetres."),
+    ]
+    return dict(
+        slug="feet-inches",
+        title="Feet and Inches Calculator with Fractions",
+        desc="Add, subtract, multiply and divide feet, inches and fractions: worked examples with square feet, cubic yards and decimal feet. Run your own on QuantiSheet's Feet-Inch keypad.",
+        h1="Feet and Inches Calculator",
+        lede="Pick an example to see lengths typed the way a tape measure reads and the answer that comes out. To run your own, use the Feet-Inch keypad on QuantiSheet's Calculator card.",
+        cta="Run your own on the Feet-Inch keypad in QuantiSheet, or measure straight off the plan.",
+        examples=examples, body=body, faq=faq)
+
+
+# ---- stairs
+def stairs_page():
+    def stair(tab, rise_text, rise_in, code="irc", riser=7.75, tread=10.0):
+        r = geocalc.stairs(rise_in, riser, tread, code)
+        f = ftin.feet_inches
+        return example(
+            tab, [("Code", geocalc.CODES[code][0]), ("Floor to floor", rise_text),
+                  ("Largest riser", f(riser).replace('"', "″")), ("Tread depth", f(tread).replace('"', "″"))],
+            "Risers", str(r["risers"]), f"of {f(r['riser'])}",
+            [("Treads", f"{r['treads']} at {f(r['tread'])}"), ("Total run", f(r["run"])),
+             ("Stringer length", f(r["stringer"])), ("Stair angle", f"{r['angle']:.1f}°")],
+            verdict=" ".join(r["notes"]) or f"Meets the {r['code']} riser and tread limits.",
+            over=not r["ok"])
+
+    examples = [
+        stair("House, 9 ft ceilings", "8′ 10-1/2″", 106.5),
+        stair("House, 8 ft ceilings", "9′ 1″", 109),
+        stair("Basement", "7′ 10″", 94),
+        stair("Commercial", "12′ 0″", 144, code="ibc", riser=7, tread=11),
+        stair("Too steep", "8′ 10-1/2″", 106.5, riser=8.25, tread=9),
+    ]
+    st = geocalc.stairs(106.5)
+    f = ftin.feet_inches
+    body = f"""
+      <h2>How the stair calculator works</h2>
+      <p>Divide the floor-to-floor height by the largest riser the code allows and round up: that is the number of risers. Divide the height by that number for the riser height. There is one tread fewer than risers.</p>
+      <p class="formula">Risers = total rise ÷ largest riser, rounded up · Riser = total rise ÷ risers · Run = (risers − 1) × tread</p>
+      <h2>Example: 8′ 10-1/2″ floor to floor</h2>
+      <p>106.5 ÷ 7.75 = 13.7, so <strong>{st['risers']} risers</strong> of 106.5 ÷ {st['risers']} = {f(st['riser']).replace('"', '″')}. With {st['treads']} treads at 10″ the total run is {f(st['run']).replace('"', '″')}, and the stringer from the floor to the landing is about {f(st['stringer']).replace('"', '″')} before cuts.</p>
+      <h2>Code limits</h2>
+      <p>For houses, the IRC allows risers up to 7-3/4″ and treads of at least 10″. Commercial stairs under the IBC need risers from 4″ to 7″ and treads of at least 11″. A stair also feels right when 2 risers + 1 tread comes to about 24″ to 25″. Check headroom (6′ 8″ under the IRC) and handrails on site, and the local code always decides.</p>"""
+    faq = [
+        ("How many steps do I need for 9 feet?",
+         f"For a 9 ft (108 in) floor-to-floor height under the IRC, {geocalc.stairs(108)['risers']} risers of {f(geocalc.stairs(108)['riser']).replace(chr(34), '″')}."),
+        ("What is the maximum riser height?",
+         "7-3/4 inches for houses under the IRC, and 7 inches for commercial stairs under the IBC."),
+        ("How long is a stair stringer?",
+         "The diagonal from the floor to the landing: the square root of rise² + run², where the run includes the top tread."),
+        ("Can QuantiSheet take the floor heights off the plans?",
+         "Yes. Open the sections in QuantiSheet, set the scale, and measure floor to floor. The stair calculator is on its Calculators card home."),
+    ]
+    return dict(
+        slug="stairs",
+        title="Stair Calculator: Risers, Treads and Stringer Length",
+        desc="How many stairs for your floor-to-floor height: worked examples with riser height, treads, total run, stringer length and the IRC and IBC limits. Run your own in QuantiSheet.",
+        h1="Stair Calculator: Risers, Treads and Stringers",
+        lede="Pick an example to see a floor-to-floor height go in and the risers, treads and stringer come out. To run your own stair, use the stair calculator in QuantiSheet.",
+        cta="Run your own stairs in QuantiSheet, or measure the floor heights right on the sections.",
         examples=examples, body=body, faq=faq)
 
 
@@ -608,7 +708,8 @@ def main(site, out):
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
 
-    for p in (concrete_page(), drywall_page(), conduit_page(), margin_page(), scale_page()):
+    for p in (concrete_page(), drywall_page(), conduit_page(), margin_page(), scale_page(),
+              feet_inches_page(), stairs_page()):
         write(f"tools/{p['slug']}/index.html", build_tool(t, p))
     write("tools/index.html", build_hub(t))
     shutil.copyfile(os.path.join(HERE, "tools.css"), os.path.join(out, "tools", "tools.css"))

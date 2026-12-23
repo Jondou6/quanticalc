@@ -153,8 +153,8 @@ def test_desktop_tab(qapp):
     for k in ["1", "2", "ft", "6", "in", "3", "/", "8", "="]:
         t.key(k)
     assert t.display.text() == "12' 6-3/8\""
-    assert "12' 6-3/8\"" in t.out.text() and "12.5312 ft" in t.out.text()
-    assert t.text() == "12' 6-3/8\" = 12' 6-3/8\" (12.5312 ft, 150.375 in)"
+    assert "12' 6-3/8\"" in t.out.text() and "12.5313 ft" in t.out.text()
+    assert t.text() == "12' 6-3/8\" = 12' 6-3/8\" (12.5313 ft, 150.375 in)"
     t.denom.setCurrentIndex(1)                 # 1/4
     assert "12' 6-1/2\"" in t.out.text()
     t.set_mode("basic")
@@ -167,3 +167,8 @@ def test_inch_mark_kept_when_the_next_key_is_refused():
     p = FtInPad()
     st = press(p, ["6", "in", "3", "/", "8", "ft"])     # ft after inches: refused
     assert st["expr"] == "6-3/8\"" and st["value"] == "6-3/8\""
+
+
+def test_rounds_half_up():
+    assert val("12' 6\" × 10' 3\"") == "128.13 sq ft"
+    assert evaluate("1.5\"")["lines"][0] == "0.125 ft"
