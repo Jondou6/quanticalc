@@ -30,7 +30,8 @@ def materials(head, rows, note=""):
     # no text colours of its own: the label's (the theme's, dark or light)
     body = "".join(
         "<tr><td style='padding-right:8px;color:gray'>\u2022</td>"
-        f"<td align='right' style='padding-right:8px'><b>{qty}</b></td>"
+        f"<td align='right' style='padding-right:8px;white-space:nowrap'>"
+        f"<b>{qty}</b></td>"
         f"<td>{what}</td></tr>" for icon, qty, what in rows if qty)
     out = f"<span style='font-size:large'><b>{head}</b></span>"
     if body:

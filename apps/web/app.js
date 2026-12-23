@@ -17,7 +17,7 @@
     }
   } catch (e) { /* the web build keeps pinch zoom */ }
   const BASE = new URL(".", document.baseURI);
-  let py = null, busy = Promise.resolve(), state = null;
+  let py = null, busy = Promise.resolve(), state = null, listOpen = false;
 
   function say(t) { $("say").textContent = t; }
   function fail(e) {
@@ -50,8 +50,25 @@
     return doc.body.firstChild.innerHTML;
   }
 
+  // the card home comes ready-made in the page (build_web.py), so it shows
+  // at once; a card tapped before Python is ready opens when it is
+  let ready = null;
+  const pyReady = new Promise((ok) => { ready = ok; });
+  busy = pyReady;
+  function homeFirst() {
+    try {
+      const h = JSON.parse($("qchome").textContent);
+      if (!h || !h.cards) return false;
+      let units = "imperial";
+      try { units = localStorage.getItem("qcUnits") || "imperial"; } catch (e) { /* private mode */ }
+      draw({ page: "home", cards: h.cards, tabs: h.tabs, units });
+      $("loading").hidden = true;
+      return true;
+    } catch (e) { return false; }
+  }
   async function start() {
     say("Loading the calculators…");
+    const shown = homeFirst();
     const s = document.createElement("script");
     s.src = new URL("pyodide/pyodide.js", BASE).href;
     await new Promise((ok, no) => { s.onload = ok; s.onerror = () => no(new Error("Couldn't load the calculators - check your connection and reload.")); document.head.appendChild(s); });
@@ -69,12 +86,23 @@
     ].join("\n"));
     let units = null;
     try { units = localStorage.getItem("qcUnits"); } catch (e) { /* private mode */ }
-    draw(await call("open", { units: units || null }));
+    const st = JSON.parse(py.globals.get("qc_call")("open", JSON.stringify({ units: units || null })));
+    if (!shown || !waiting) draw(st);
     $("loading").hidden = true;
+    ready();
   }
 
+  let waiting = 0;
   function call(name, args) {
+    if (!py) {
+      // tapped before Python is ready: say so, then carry on when it is
+      waiting++;
+      say("Getting the calculators ready…");
+      $("loading").hidden = false;
+      $("home").hidden = true;
+    }
     const run = busy.then(() => {
+      if (waiting) { waiting = 0; $("loading").hidden = true; }
       $("err").hidden = true;
       const out = py.globals.get("qc_call")(name, JSON.stringify(args || {}));
       return JSON.parse(out);
@@ -89,12 +117,14 @@
     state = st;
     document.querySelectorAll(".units button").forEach((b) =>
       b.classList.toggle("on", b.dataset.u === st.units));
-    const home = st.page === "home", pad = st.page === "keypad";
+    const home = st.page === "home" && !listOpen, pad = st.page === "keypad";
     $("home").hidden = !home;
-    $("calc").hidden = home || pad;
+    $("list").hidden = !listOpen;
+    $("calc").hidden = st.page === "home" || pad;
     $("keypad").hidden = !pad;
     $("back").hidden = home;
-    $("units").hidden = st.page === "more" || pad;
+    if (listOpen) { drawList(); return; }
+    $("units").hidden = st.page === "more" || pad || listOpen;
     if (home) drawHome(st); else if (pad) drawKeypad(st);
     else if (st.page === "more") drawMore(st); else drawCalc(st);
   }
@@ -118,6 +148,7 @@
       box.dataset.n = String(st.cards.length);
     }
     filter();
+    drawListButton();
   }
 
   function filter() {
@@ -171,49 +202,70 @@
     }
     box.dataset.built = "1";
   }
+  const FT_FNS = new Set(["ft", "in", "/", "yd", "m", "(", ")"]);
+  const isFt = () => padMode === "ftin";
+  const padFn = (n) => (isFt() ? "ftin_" : "keypad_") + n;
   function drawKeypad(st) {
     if (st.basic) { buildKeys($("kbasic"), st.basic, st.labels); buildKeys($("ksci"), st.sci, st.labels); }
+    if (st.ftin) {
+      buildKeys($("kftin"), st.ftin, st.ftlabels);
+      $("kftin").querySelectorAll("button").forEach((b) => { if (FT_FNS.has(b.dataset.k)) b.className = "fn"; });
+      const sel = $("kdenom");
+      if (!sel.options.length) for (const d of st.denoms) { const o = document.createElement("option"); o.value = "1/" + d; o.textContent = "1/" + d + "\u2033"; sel.appendChild(o); }
+    }
     $("ksci").hidden = padMode !== "sci";
+    $("kbasic").hidden = isFt();
+    $("kftin").hidden = !isFt();
     $("angle").hidden = padMode !== "sci";
+    $("kdenom").hidden = !isFt();
+    if (isFt() && st.denom) $("kdenom").value = "1/" + st.denom;
     document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === padMode));
     document.querySelectorAll("#angle button").forEach((b) => b.classList.toggle("on", b.dataset.k === st.angle));
     const ex = $("kexpr");
+    ex.placeholder = isFt() ? "12\u2032 6-3/8\u2033" : "0";
     if (document.activeElement !== ex || st.pressed) ex.value = st.expr === "0" ? "" : st.expr;
     const v = $("kval");
     v.className = "kval";
     if (st.error) {
       if (st.pressed === "=") { v.textContent = st.error; v.classList.add("err"); }
-      else { v.classList.add("prev"); v.textContent = "…"; }
+      else { v.classList.add("prev"); v.textContent = "\u2026"; }
     } else {
       v.textContent = st.value;
       if (!st.done && st.expr !== "0") v.classList.add("prev");
     }
+    const lines = $("klines");
+    lines.textContent = (!st.error && st.lines && st.lines.length) ? st.lines.join("  \u00b7  ") : "";
+    lines.hidden = !lines.textContent;
     const h = $("khist"); h.textContent = "";
     for (const [e, val] of (st.history || []).slice(0, 6)) {
       const d = document.createElement("div");
       const a = document.createElement("span"); a.textContent = e + " =";
       const b = document.createElement("b"); b.textContent = val;
       d.append(a, b);
-      d.addEventListener("click", () => call("keypad_set", { expr: e }).then(draw));
+      d.addEventListener("click", () => call(padFn("set"), { expr: e }).then(draw));
       h.appendChild(d);
     }
     document.title = "Calculator - QuantiCalc";
   }
-  function press(k) { return call("keypad_press", { key: k }).then(draw); }
-  function openKeypad() { call("keypad_open").then((st) => { draw(st); window.scrollTo(0, 0); }); }
+  function press(k) { return call(padFn("press"), { key: k }).then(draw); }
+  function openKeypad() { call(padFn("open")).then((st) => { draw(st); window.scrollTo(0, 0); }); }
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
     padMode = b.dataset.mode;
     try { localStorage.setItem("qcPadMode", padMode); } catch (e) { /* private mode */ }
-    call("keypad_open").then(draw);
+    call(padFn("open")).then(draw);
   }));
   document.querySelectorAll("#angle button").forEach((b) => b.addEventListener("click", () => press(b.dataset.k)));
-  $("kexpr").addEventListener("input", () => call("keypad_set", { expr: $("kexpr").value }).then(draw));
-  // a keyboard works too: digits, + - * / ^ ( ) . %, Enter, Backspace, Esc
-  const KEYMAP = { "*": "×", "/": "÷", "-": "−", "+": "+", "Enter": "=", "=": "=", "Backspace": "⌫", "Escape": "AC",
+  $("kdenom").addEventListener("change", () => press($("kdenom").value));
+  $("kexpr").addEventListener("input", () => call(padFn("set"), { expr: $("kexpr").value }).then(draw));
+  // a keyboard works too: digits, + - * / ^ ( ) . %, Enter, Backspace, Esc;
+  // on Feet-Inch, ' and " are feet and inches and / is a fraction
+  const KEYMAP = { "*": "\u00d7", "/": "\u00f7", "-": "\u2212", "+": "+", "Enter": "=", "=": "=", "Backspace": "\u232b", "Escape": "AC",
     "^": "pow", "(": "(", ")": ")", ".": ".", "%": "%", "!": "fact" };
+  const FT_KEYMAP = { "*": "\u00d7", "x": "\u00d7", "/": "/", "-": "\u2212", "+": "+", "Enter": "=", "=": "=", "Backspace": "\u232b",
+    "Escape": "AC", "(": "(", ")": ")", ".": ".", "'": "ft", "\"": "in", "f": "ft", "i": "in" };
   document.addEventListener("keydown", (e) => {
-    if ($("keypad").hidden || e.target === $("kexpr") || e.metaKey || e.ctrlKey || e.altKey) return;
-    const k = /^[0-9]$/.test(e.key) ? e.key : KEYMAP[e.key];
+    if ($("keypad").hidden || e.target === $("kexpr") || e.target === $("kdenom") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = /^[0-9]$/.test(e.key) ? e.key : (isFt() ? FT_KEYMAP : KEYMAP)[e.key];
     if (!k) return;
     e.preventDefault();
     press(k);
@@ -351,19 +403,94 @@
     call("tab", { i }).then((st) => { draw(st); window.scrollTo(0, 0); });
   }
 
+  // ---- My list (Dec 23): answers kept on this device to copy or share
+  // together, e.g. everything for one job
+  const LIST_KEY = "qcList", LIST_MAX = 100;
+  function loadList() {
+    try { const v = JSON.parse(localStorage.getItem(LIST_KEY) || "[]"); return Array.isArray(v) ? v : []; }
+    catch (e) { return []; }
+  }
+  function saveList(items) {
+    try { localStorage.setItem(LIST_KEY, JSON.stringify(items.slice(-LIST_MAX))); return true; }
+    catch (e) { return false; }
+  }
+  function currentTitle() {
+    if (!state) return "";
+    if (state.page === "keypad") return isFt() ? "Feet-Inch" : "Calculator";
+    if (state.page === "more") return state.title || "";
+    return (state.tabs || [])[state.tab] || "";
+  }
+  function listText(items) {
+    return items.map((it, i) => `${i + 1}. ${it.text}`).join("\n");
+  }
+  function flash(btn, msg) {
+    const was = btn.dataset.label || btn.textContent;
+    btn.dataset.label = was; btn.textContent = msg;
+    setTimeout(() => { btn.textContent = was; }, 1400);
+  }
+  async function copyText(btn, t) {
+    if (!t) { flash(btn, "Nothing to copy"); return; }
+    try { await navigator.clipboard.writeText(t); flash(btn, "Copied"); }
+    catch (e) { flash(btn, "Couldn't copy"); }
+  }
+  async function shareText(t, title) {
+    if (!t || !navigator.share) return;
+    try { await navigator.share({ title: title || "QuantiCalc", text: t }); } catch (e) { /* closed */ }
+  }
+  function addToList(btn) {
+    const t = (state && state.text) || "";
+    if (!t) { flash(btn, "Nothing to add"); return; }
+    const title = currentTitle();
+    const text = title && !t.startsWith(title) ? `${title} - ${t}` : t;
+    const items = loadList();
+    if (items.length && items[items.length - 1].text === text) { flash(btn, "Already added"); return; }
+    items.push({ text, at: Date.now() });
+    flash(btn, saveList(items) ? `Added (${Math.min(items.length, LIST_MAX)})` : "Couldn't save");
+    drawListButton();
+  }
+  function drawListButton() {
+    const n = loadList().length;
+    $("listbtn").hidden = !n;
+    $("listbtn").textContent = `My list \u00b7 ${n} answer${n === 1 ? "" : "s"}`;
+  }
+  function drawList() {
+    const items = loadList(), box = $("litems");
+    box.textContent = "";
+    items.forEach((it, i) => {
+      const li = document.createElement("li");
+      const t = document.createElement("span"); t.textContent = it.text;
+      const x = document.createElement("button");
+      x.type = "button"; x.className = "x"; x.textContent = "\u00d7";
+      x.setAttribute("aria-label", "Remove");
+      x.addEventListener("click", () => { const all = loadList(); all.splice(i, 1); saveList(all); drawList(); });
+      li.append(t, x); box.appendChild(li);
+    });
+    if (!items.length) { const p = document.createElement("p"); p.className = "sub"; p.textContent = "Nothing here yet. Tap Add to list under any answer."; box.appendChild(p); }
+    $("lcopy").disabled = $("lclear").disabled = !items.length;
+    document.title = "My list - QuantiCalc";
+  }
+  if (navigator.share) ["share", "kshare", "lshare"].forEach((id) => { $(id).hidden = false; });
+  $("listbtn").addEventListener("click", () => { listOpen = true; draw(state); window.scrollTo(0, 0); });
+  $("addlist").addEventListener("click", () => addToList($("addlist")));
+  $("kadd").addEventListener("click", () => addToList($("kadd")));
+  $("share").addEventListener("click", () => shareText(state && state.text, currentTitle()));
+  $("kshare").addEventListener("click", () => shareText(state && state.text, currentTitle()));
+  $("kcopy").addEventListener("click", () => copyText($("kcopy"), state && state.text));
+  $("lcopy").addEventListener("click", () => copyText($("lcopy"), listText(loadList())));
+  $("lshare").addEventListener("click", () => shareText(listText(loadList()), "QuantiCalc list"));
+  $("lclear").addEventListener("click", () => {
+    if (!confirm("Clear every answer from My list?")) return;
+    saveList([]); drawList(); drawListButton();
+  });
+
   // ---- the bar, search and Copy Results
-  $("back").addEventListener("click", () => call("home").then(draw));
+  $("back").addEventListener("click", () => { listOpen = false; call("home").then(draw); });
   $("search").addEventListener("input", filter);
   document.querySelectorAll(".units button").forEach((b) => b.addEventListener("click", () => {
     try { localStorage.setItem("qcUnits", b.dataset.u); } catch (e) { /* private mode */ }
     call("units", { u: b.dataset.u }).then(draw);
   }));
-  $("copy").addEventListener("click", async () => {
-    const t = (state && state.text) || "";
-    try { await navigator.clipboard.writeText(t); $("copy").textContent = "Copied"; }
-    catch (e) { $("copy").textContent = "Couldn't copy"; }
-    setTimeout(() => { $("copy").textContent = "Copy Results"; }, 1400);
-  });
+  $("copy").addEventListener("click", () => copyText($("copy"), state && state.text));
 
   const VERSION = document.querySelector('script[src^="app.js"]').src.split("v=")[1] || "";
 

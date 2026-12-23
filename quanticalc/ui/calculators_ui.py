@@ -2109,6 +2109,12 @@ class CalculatorDialog(QDialog):
         # Dec 19 (Jon): the regular and scientific calculator
         from .keypad_ui import KeypadTab
         self.keypad = KeypadTab(doc)
+        # Dec 23 (Jon): stairs, right triangles and rafters, circles and arcs
+        from . import geocalc_ui as gu
+        self.stairs = gu.StairsTab(doc, self.units)
+        self.triangle = gu.TriangleTab(doc, self.units)
+        self.rafter = gu.RafterTab(doc, self.units)
+        self.circle = gu.CircleTab(doc, self.units)
         for w, name in ((self.rebar, "Rebar"), (self.beam, "Beam / Header"),
                         (self.column, "Column / Post"),
                         (self.footing, "Footing Size"),
@@ -2125,7 +2131,11 @@ class CalculatorDialog(QDialog):
                         (self.framing, "Framing && Lumber"),
                         (self.convert, "Unit Converter"),
                         (self.weight, "Steel && Rebar Weight"),
-                        (self.keypad, "Calculator")):
+                        (self.keypad, "Calculator"),
+                        (self.stairs, "Stairs"),
+                        (self.triangle, "Right Triangle"),
+                        (self.rafter, "Rafter"),
+                        (self.circle, "Circles && Arcs")):
             # the longer forms scroll rather than stretch the window
             area = QScrollArea()
             area.setWidgetResizable(True)
@@ -2174,6 +2184,15 @@ class CalculatorDialog(QDialog):
         # Dec 18: the app's accent for the main action (dialog_css)
         self.add_btn.setObjectName("calcAdd")
         copy.setObjectName("calcCopy")
+        # Dec 23: My List - answers kept to copy together for one job
+        self.list_add_btn = bb.addButton("Add to List",
+                                         QDialogButtonBox.ActionRole)
+        self.list_add_btn.clicked.connect(lambda: self.add_to_list())
+        self.list_btn = bb.addButton("My List", QDialogButtonBox.ActionRole)
+        self.list_btn.clicked.connect(lambda: self.show_list())
+        for b in (self.list_add_btn, self.list_btn):
+            b.setMinimumHeight(44)
+        self._list_count()
         # Dec 15: the calculators that are their own windows, here too
         self.more_btn = bb.addButton("More Calculators",
                                      QDialogButtonBox.ActionRole)
@@ -2415,6 +2434,44 @@ class CalculatorDialog(QDialog):
         tab.out.setText(tab.out.text() + f"<br><i>Added {len(ids)} line(s) "
                         "to the estimate - price them there.</i>")
         return ids
+
+    def _tab_title(self):
+        return self.tabs.tabText(self.tabs.currentIndex()).replace("&&", "&")
+
+    def _list_count(self):
+        from ..engine import joblist
+        n = len(joblist.load())
+        self.list_btn.setText(f"My List ({n})" if n else "My List")
+
+    def add_to_list(self):
+        """Keep this answer on My List; returns "added", "same" or
+        "empty"."""
+        from ..engine import joblist
+        try:
+            t = self._tab().text()
+        except (ValueError, AttributeError, KeyError, ZeroDivisionError):
+            t = ""
+        title = self._tab_title()
+        if title == "Calculator" and getattr(self.keypad, "mode", "") == \
+                "ftin":
+            title = "Feet-Inch"
+        r = joblist.add(t, title)
+        self._list_count()
+        if not _headless():
+            msg = {"added": "Added", "same": "Already added",
+                   "empty": "Nothing to add"}[r]
+            self.list_add_btn.setText(msg)
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(1400,
+                              lambda: self.list_add_btn.setText("Add to List"))
+        return r
+
+    def show_list(self):
+        from .geocalc_ui import ListDialog
+        d = ListDialog(self)
+        d.finished.connect(lambda _r: self._list_count())
+        d.open()
+        return d
 
     def copy(self):
         t = self._tab().text()
