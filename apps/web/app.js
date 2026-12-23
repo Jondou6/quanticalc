@@ -191,11 +191,18 @@
   let padMode = "basic";
   try { padMode = localStorage.getItem("qcPadMode") || "basic"; } catch (e) { /* private mode */ }
   const OPS = new Set(["÷", "×", "−", "+"]), FNS = new Set(["AC", "⌫", "%", "±"]);
+  // what a screen reader says for keys whose face is a symbol
+  const SPOKEN = { "AC": "All clear", "\u232b": "Delete", "\u00f7": "Divide", "\u00d7": "Times", "\u2212": "Minus", "+": "Plus",
+    "=": "Equals", "%": "Percent", "\u00b1": "Plus or minus", ".": "Point", "(": "Open bracket", ")": "Close bracket",
+    "ft": "Feet", "in": "Inches", "/": "Fraction", "yd": "Yards", "m": "Metres", "sq": "Squared", "pow": "To the power of",
+    "sqrt": "Square root", "cbrt": "Cube root", "fact": "Factorial", "inv": "One over", "tenx": "Ten to the power of",
+    "pi": "Pi", "asin": "Inverse sine", "acos": "Inverse cosine", "atan": "Inverse tangent", "ans": "Last answer" };
   function buildKeys(box, rows, labels) {
     if (box.dataset.built) return;
     for (const row of rows) for (const k of row) {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = labels[k] || k; b.dataset.k = k;
+      if (SPOKEN[k]) b.setAttribute("aria-label", SPOKEN[k]);
       if (k === "=") b.className = "eq"; else if (OPS.has(k)) b.className = "op"; else if (FNS.has(k)) b.className = "fn";
       b.addEventListener("click", () => press(k));
       box.appendChild(b);
