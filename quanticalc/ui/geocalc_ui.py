@@ -477,3 +477,67 @@ class ParkingTab(_GeoTab):
             "Coverage is a starting point: check the sealer's and paint's "
             "data sheets. Accessible stalls and signs follow the ADA "
             "Standards and the local code.")
+
+
+class SidingTab(_GeoTab):
+    """Siding squares, panels or boards, and the trim around them."""
+    TITLE = "Siding"
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        from PySide6.QtWidgets import QSpinBox
+        from ..engine import exterior
+
+        def count(v, top=200):
+            s = QSpinBox()
+            s.setRange(0, top)
+            s.setValue(v)
+            return s
+        self.kind = _combo([(n, k) for k, (n, *_r) in exterior.KINDS.items()])
+        self.gables = count(2, 20)
+        self.openings = count(12)
+        self.outside = count(4, 50)
+        self.inside = count(0, 50)
+        self.waste = _spin(10, " %", 50, 1)
+        self._rows_in((
+            ("kind", "Siding", self.kind),
+            self._len("perim", "len", "Wall perimeter", "160"),
+            self._len("height", "len", "Wall height", "9"),
+            ("gables", "Gable ends", self.gables),
+            self._len("gw", "len", "Gable width", "30"),
+            self._len("gr", "len", "Gable rise", "7' 6\""),
+            ("openings", "Windows and doors", self.openings),
+            ("outside", "Outside corners", self.outside),
+            ("inside", "Inside corners", self.inside),
+            ("waste", "Waste", self.waste)))
+        self.update()
+
+    def result(self):
+        from ..engine import exterior
+        return exterior.siding(self.inches("perim") / 12,
+                               self.inches("height") / 12,
+                               self.gables.value(), self.inches("gw") / 12,
+                               self.inches("gr") / 12, self.openings.value(),
+                               outside_corners=self.outside.value(),
+                               inside_corners=self.inside.value(),
+                               kind=self.kind.currentData(),
+                               waste_pct=self.waste.value())
+
+    def html(self, r):
+        return self.mat(
+            f"{r['squares']:.1f} squares, {r['pieces']:,} pieces",
+            [("", self.A(r["net_sf"]), "of wall to cover, less openings"),
+             ("", f"{r['pieces']:,}", f"{r['name'].split(',')[0].lower()} "
+              f"pieces, {r['piece_ft']:g}' long, with "
+              f"{self.waste.value():g}% waste"),
+             ("", f"{r['starter_pieces']}", "starter strip, 12' pieces"),
+             ("", f"{r['j_pieces']}" if r["j_pieces"] else "",
+              f"J-channel, 12-1/2' pieces ({r['j_lf']:,.0f} LF around "
+              "openings and up the rakes)"),
+             ("", f"{r['outside_posts']}" if r["outside_posts"] else "",
+              "outside corner posts, 10'"),
+             ("", f"{r['inside_posts']}" if r["inside_posts"] else "",
+              "inside corner posts, 10'"),
+             ("", f"{r['nails_lb']} lb", "siding nails")],
+            "Openings count as 15 SF each, with 16 LF of J-channel. Soffit, "
+            "fascia and house wrap are separate.")

@@ -69,6 +69,10 @@ CARDS = [
      "Pavers, sealcoat, striping, crack fill", ["Pavers", "Parking Lot"],
      "pavers patio walkway base sand parking lot sealcoat seal coat "
      "striping stripes paint crack fill asphalt maintenance ada stalls"),
+    ("siding", "\U0001F3E0", "Siding & Trim",
+     "Squares, panels, J-channel, corners", ["Siding"],
+     "siding vinyl fiber cement hardie lap squares j-channel starter strip "
+     "corner posts gable exterior"),
     ("convert", "\U0001F4CF", "Unit Converter",
      "Feet-inches, metric, volume, weight", ["Unit Converter"],
      "convert metric feet inches meters yards gallons kg"),
@@ -119,6 +123,8 @@ ICONS = {
         '<path d="M4 20V8l2-3 2 3v12M10 20V8l2-3 2 3v12M16 20V8l2-3 2 3v12"/><path d="M3 11h18M3 16h18"/>',
     'paving':
         '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
+    'siding':
+        '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M5 13h14M5 16h14M5 19h14"/>',
     'convert':
         '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
     'more':
