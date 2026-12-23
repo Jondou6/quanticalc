@@ -111,3 +111,5 @@ input,select,textarea{font-size:max(16px,1em)}
 .litems li{padding:10px 0;border-top:1px solid var(--line)}
 .litems li span{white-space:pre-wrap}
 .litems li .x{float:right;margin-left:10px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;min-width:44px;min-height:32px}
+.sect{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:4px 0 8px}
+#recent{margin-bottom:16px}

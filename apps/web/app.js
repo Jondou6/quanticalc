@@ -142,13 +142,39 @@
         const bt = document.createElement("b"); bt.textContent = c.title;
         const sm = document.createElement("small"); sm.textContent = c.subtitle;
         t.append(bt, sm); b.append(ic, t);
-        b.addEventListener("click", () => c.key === "more" ? openMore() : c.key === "calc" ? openKeypad() : openTab(c.tab));
+        b.addEventListener("click", () => openCard(c));
         box.appendChild(b);
       }
       box.dataset.n = String(st.cards.length);
     }
     filter();
+    drawRecent();
     drawListButton();
+  }
+
+  // Recently used (Dec 23): the last cards opened, kept on this device,
+  // shown above the full list
+  const RECENT_KEY = "qcRecent";
+  function recentKeys() {
+    try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(v) ? v : []; }
+    catch (e) { return []; }
+  }
+  function openCard(c) {
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify([c.key, ...recentKeys().filter((k) => k !== c.key)].slice(0, 8))); }
+    catch (e) { /* private mode */ }
+    return c.key === "more" ? openMore() : c.key === "calc" ? openKeypad() : openTab(c.tab);
+  }
+  function drawRecent() {
+    const box = $("recent"), cards = document.querySelectorAll("#cards .card");
+    box.textContent = "";
+    const byKey = new Map([...cards].map((b) => [b.dataset.key, b]));
+    const keys = recentKeys().filter((k) => byKey.has(k)).slice(0, 4);
+    for (const k of keys) {
+      const b = byKey.get(k).cloneNode(true);
+      b.addEventListener("click", () => byKey.get(k).click());
+      box.appendChild(b);
+    }
+    $("recentWrap").hidden = !keys.length || !!$("search").value.trim();
   }
 
   function filter() {
@@ -492,7 +518,7 @@
 
   // ---- the bar, search and Copy Results
   $("back").addEventListener("click", () => { listOpen = false; call("home").then(draw); });
-  $("search").addEventListener("input", filter);
+  $("search").addEventListener("input", () => { filter(); drawRecent(); });
   document.querySelectorAll(".units button").forEach((b) => b.addEventListener("click", () => {
     try { localStorage.setItem("qcUnits", b.dataset.u); } catch (e) { /* private mode */ }
     call("units", { u: b.dataset.u }).then(draw);
