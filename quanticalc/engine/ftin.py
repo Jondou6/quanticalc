@@ -394,6 +394,7 @@ class FtInPad:
                 return self.state()
             if e and e[-1].isdigit():
                 e += '"'
+            self.expr = e          # kept even if the key itself is refused
         if k.isdigit() or k == ".":
             if e.endswith(("'", '"', "yd", "m", "Ans", ")")):
                 e += " "
