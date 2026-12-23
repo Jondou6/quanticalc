@@ -57,3 +57,19 @@ def test_desktop_buttons(qapp, store):
     dlg = d.show_list()
     assert dlg.list_widget.count() == 2
     dlg.reject()
+
+
+def test_recently_used_come_first_on_the_desktop(qapp, store):
+    from quanticalc.engine import calchome
+    from quanticalc.ui.calculators_ui import CalculatorDialog
+    assert calchome.recent_first(["a", "b", "c"], ["c", "x"]) == ["c", "a", "b"]
+    d = CalculatorDialog(None, None)
+    home = d.home
+    first = home.shown()[:2]
+    assert first == ["calc", "concrete"]
+    home._open(next(c for c in home.cards if c["key"] == "stairs"))
+    home._open(next(c for c in home.cards if c["key"] == "paint"))
+    assert home.shown()[:3] == ["paint", "stairs", "calc"]
+    home.search.setText("stair")
+    assert home.shown() == ["stairs"]
+    assert calchome.recent()[:2] == ["paint", "stairs"]

@@ -9,6 +9,8 @@ titles); a card with more than one tab shows the others as quick
 switches. "More" opens the calculators that are their own windows.
 """
 
+import json
+
 # (key, icon, title, subtitle, tab titles, extra search words)
 CARDS = [
     # Dec 19 (Jon): a regular and a scientific calculator, first
@@ -159,3 +161,35 @@ def matches(card, text):
 def card_for_tab(cards_, tab):
     """The card a tab belongs to (for its quick switches)."""
     return next((c for c in cards_ if tab in c["tabs"]), None)
+
+
+# Recently used (Dec 23): the desktop puts the last cards opened first, kept
+# through the host's settings store; the phones keep their own in the browser
+RECENT_KEY = "calculators/recent"
+
+
+def recent():
+    from . import calcunits
+    try:
+        raw = calcunits._store[0](RECENT_KEY) if calcunits._store else None
+        keys = json.loads(raw) if raw else []
+        return [str(k) for k in keys][:8] if isinstance(keys, list) else []
+    except Exception:                                     # noqa: BLE001
+        return []
+
+
+def remember_opened(key):
+    from . import calcunits
+    keys = [key] + [k for k in recent() if k != key]
+    try:
+        if calcunits._store:
+            calcunits._store[1](RECENT_KEY, json.dumps(keys[:8]))
+    except Exception:                                     # noqa: BLE001
+        pass
+    return keys[:8]
+
+
+def recent_first(keys, last=None, n=4):
+    """The card keys with up to n recently used ones moved to the front."""
+    last = [k for k in (recent() if last is None else last) if k in keys][:n]
+    return last + [k for k in keys if k not in last]
