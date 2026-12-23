@@ -161,3 +161,9 @@ def test_desktop_tab(qapp):
     assert t.basic.isVisibleTo(t) and not t.ftgrid.isVisibleTo(t)
     t.key("2"); t.key("+"); t.key("2"); t.key("=")
     assert "<b>4</b>" in t.out.text()
+
+
+def test_inch_mark_kept_when_the_next_key_is_refused():
+    p = FtInPad()
+    st = press(p, ["6", "in", "3", "/", "8", "ft"])     # ft after inches: refused
+    assert st["expr"] == "6-3/8\"" and st["value"] == "6-3/8\""

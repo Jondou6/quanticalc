@@ -259,3 +259,285 @@ class ListDialog:
         fill()
         d.list_widget = lw
         return d
+
+
+class FenceTab(_GeoTab):
+    """Posts, rails, boards and post-hole concrete for a board fence."""
+    TITLE = "Fence"
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        from PySide6.QtWidgets import QSpinBox
+        self.gates = QSpinBox()
+        self.gates.setRange(0, 20)
+        self.gates.setValue(1)
+        self.bag = _combo([("80 lb bags", 80), ("60 lb bags", 60),
+                           ("50 lb bags", 50)])
+        self._rows_in((
+            self._len("length", "len", "Fence length", "150"),
+            self._len("height", "len", "Height", "6"),
+            self._len("spacing", "len", "Post spacing", "8"),
+            ("gates", "Gates", self.gates),
+            self._len("gate", "len", "Gate width", "4"),
+            self._len("board", "small", "Board width", "5-1/2"),
+            self._len("gap", "small", "Gap between boards", "0"),
+            ("bag", "Post concrete", self.bag)))
+        self.update()
+
+    def result(self):
+        from ..engine import outdoor
+        return outdoor.fence(self.inches("length") / 12,
+                             self.inches("height") / 12,
+                             self.inches("spacing") / 12, self.gates.value(),
+                             self.inches("gate") / 12, self.inches("board"),
+                             self.inches("gap"), bag_lb=self.bag.currentData())
+
+    def html(self, r):
+        return self.mat(
+            f"{r['posts']} posts, {r['boards']:,} boards",
+            [("", f"{r['posts']}", f"posts, {self.D(r['post_length'] * 12)} "
+              "long (4x4)"),
+             ("", f"{r['rails']}", f"rails, {r['rails_per_section']} per "
+              f"section ({r['sections']} sections)"),
+             ("", f"{r['boards']:,}", f"boards, {self.D(r['board_height'] * 12)}"
+              " tall, with 5% waste"),
+             ("", f"{r['bags']}", f"bags of concrete ({r['bag_lb']} lb), holes "
+              f"{self.D(r['hole_depth_in'])} deep"),
+             ("", f"{r['nails']:,}", "nails or screws (2 per board per rail)"),
+             ("", f"{r['gates']}",
+              "gate kit" if r["gates"] == 1 else "gate kits")],
+            "Call 811 before you dig. Post depth and footing follow the local "
+            "code and frost line.")
+
+
+class DeckTab(_GeoTab):
+    """Joists, decking, screws, hangers and footings for a rectangular deck."""
+    TITLE = "Deck"
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        self.kind = _combo([("Attached to the house (ledger)", True),
+                            ("Freestanding", False)])
+        self.spacing = _combo([('16" o.c.', 16), ('12" o.c.', 12),
+                               ('24" o.c.', 24)])
+        self.blen = _combo([(f"{n}' boards", n) for n in (16, 12, 20, 10, 8)])
+        self.pattern = _combo([("Straight", False), ("Diagonal", True)])
+        self._rows_in((
+            ("kind", "Deck", self.kind),
+            self._len("length", "len", "Length (along the house)", "16"),
+            self._len("width", "len", "Width (out from the house)", "12"),
+            ("spacing", "Joist spacing", self.spacing),
+            self._len("board", "small", "Deck board width", "5-1/2"),
+            ("blen", "Board length", self.blen),
+            ("pattern", "Pattern", self.pattern)))
+        self.update()
+
+    def result(self):
+        from ..engine import outdoor
+        return outdoor.deck(self.inches("length") / 12,
+                            self.inches("width") / 12,
+                            self.spacing.currentData(), self.inches("board"),
+                            board_length=self.blen.currentData(),
+                            attached=self.kind.currentData(),
+                            diagonal=self.pattern.currentData())
+
+    def html(self, r):
+        return self.mat(
+            f"{r['boards']:,} deck boards, {r['joists']} joists",
+            [("", self.A(r["area_sf"]), "of deck"),
+             ("", f"{r['joists']}", f"joists, {self.D(r['joist_length'] * 12)} "
+              f"long, {self.spacing.currentText()}"),
+             ("", f"{r['boards']:,}", f"deck boards, {r['board_length']}' long, "
+              f"with {r['waste_pct']:g}% waste"),
+             ("", f"{r['screws']:,}", "deck screws (2 per board per joist)"),
+             ("", f"{r['hangers']}", "joist hangers"),
+             ("", f"{r['beams']}", f"beam{'s' if r['beams'] > 1 else ''}, "
+              f"{self.D(r['beam_length'] * 12)} long"),
+             ("", f"{r['posts']}", "posts and footings"),
+             ("", self.D(r["rim_lf"] * 12), "rim and end joists"),
+             ("", self.D(r["ledger_lf"] * 12) if r["ledger_lf"] else "",
+              "ledger board, bolted to the house")],
+            "Quantities only: joist size, beam size and footing size follow "
+            "the span tables and local code (IRC R507).")
+
+
+class PaversTab(_GeoTab):
+    """Pavers, compacted base, bedding sand and edging for a patio or walk."""
+    TITLE = "Pavers"
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        self.pattern = _combo([("Running bond", "running"),
+                               ("Herringbone", "herringbone"),
+                               ("Basketweave", "basketweave")])
+        self.waste = _spin(10, " %", 50, 1)
+        self._rows_in((
+            self._len("area", "area", "Area", "300"),
+            self._len("plen", "small", "Paver length", "8"),
+            self._len("pwid", "small", "Paver width", "4"),
+            self._len("joint", "small", "Joint", "1/8"),
+            ("pattern", "Pattern", self.pattern),
+            ("waste", "Waste", self.waste),
+            self._len("base", "small", "Base depth", "6"),
+            self._len("sand", "small", "Bedding sand", "1"),
+            self._len("edge", "len", "Edge restraint", "70")))
+        self.update()
+
+    def result(self):
+        from ..engine import paving
+        return paving.pavers(self.val("area"), self.inches("plen"),
+                             self.inches("pwid"), self.inches("joint"),
+                             self.waste.value(), self.inches("base"),
+                             self.inches("sand"), self.inches("edge") / 12,
+                             self.pattern.currentData())
+
+    def html(self, r):
+        m = self.mode
+        return self.mat(
+            f"{r['pavers']:,} pavers",
+            [("", f"{r['pavers']:,}", f"pavers ({r['per_sf']:.2f} per SF, "
+              f"{r['waste_pct']:g}% waste)"),
+             ("", cu.tons(r["base_tons"], m), f"crushed stone base "
+              f"({cu.volume_cy(r['base_cy'], m)})"),
+             ("", cu.tons(r["sand_tons"], m), f"bedding sand "
+              f"({cu.volume_cy(r['sand_cy'], m)})"),
+             ("", f"{r['edge_pieces']}" if r["edge_pieces"] else "",
+              "8' pieces of edge restraint"),
+             ("", f"{r['polymeric_bags']}", "bags of polymeric joint sand "
+              "(50 lb)")],
+            "Base and sand are compacted depths. Clay or wet soil may need "
+            "more base: check the paver maker's guide.")
+
+
+class ParkingTab(_GeoTab):
+    """Sealcoat, crack filler and line striping for a parking lot."""
+    TITLE = "Parking Lot"
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        from PySide6.QtWidgets import QSpinBox
+
+        def count(v, top=5000):
+            s = QSpinBox()
+            s.setRange(0, top)
+            s.setValue(v)
+            return s
+        self.coats = count(2, 3)
+        self.coats.setMinimum(1)
+        self.cover = _spin(80, " SF / gal per coat", 500, 0)
+        self.stalls = count(60)
+        self.prows = count(4, 200)
+        self.ada = count(3, 200)
+        self.arrows = count(4, 200)
+        self.paint = _spin(320, " LF / gal", 2000, 0)
+        self._rows_in((
+            self._len("area", "area", "Lot area", "20000"),
+            ("coats", "Sealcoat coats", self.coats),
+            ("cover", "Sealcoat coverage", self.cover),
+            self._len("cracks", "len", "Cracks to fill", "400"),
+            self._len("cw", "small", "Crack width", "1/2"),
+            self._len("cd", "small", "Crack depth", "1/2"),
+            ("stalls", "Parking stalls", self.stalls),
+            ("prows", "Rows of stalls", self.prows),
+            self._len("sline", "len", "Stall line length", "18"),
+            self._len("extra", "len", "Other lines (crosswalks, fire lanes)",
+                      "150"),
+            ("paint", "Paint coverage (4\" line)", self.paint),
+            ("ada", "Accessible stall symbols", self.ada),
+            ("arrows", "Arrows", self.arrows)))
+        self.update()
+
+    def result(self):
+        from ..engine import paving
+        return paving.parking_lot(
+            self.val("area"), self.coats.value(), self.cover.value(),
+            self.stalls.value(), self.prows.value(),
+            self.inches("sline") / 12, self.inches("extra") / 12,
+            self.paint.value(), self.inches("cracks") / 12,
+            self.inches("cw"), self.inches("cd"), self.ada.value(),
+            self.arrows.value())
+
+    def html(self, r):
+        lf = (f"{r['stripe_lf'] * 0.3048:,.0f} m" if self.mode == cu.METRIC
+              else f"{r['stripe_lf']:,.0f} LF")
+        return self.mat(
+            f"{r['seal_gal']:,} gal sealcoat, {r['paint_gal']} gal paint",
+            [("", f"{r['seal_gal']:,}", f"gallons of sealcoat, {r['coats']} "
+              f"coat{'s' if r['coats'] > 1 else ''} ({r['seal_pails']:,} "
+              f"five-gallon pails or {r['seal_drums']} drums)"),
+             ("", f"{r['filler_lb']:,.0f} lb" if r["filler_lb"] else "",
+              f"hot-pour crack filler ({r['filler_boxes']} boxes of 30 lb)"),
+             ("", lf if r["stripe_lf"] else "", f"of 4\" line ({r['lines']} "
+              "stall lines plus the others)"),
+             ("", f"{r['paint_gal']}" if r["paint_gal"] else "",
+              "gallons of traffic paint"),
+             ("", f"{r['ada_symbols']}" if r["ada_symbols"] else "",
+              "accessible symbols (stencils)"),
+             ("", f"{r['arrows']}" if r["arrows"] else "", "arrows")],
+            "Coverage is a starting point: check the sealer's and paint's "
+            "data sheets. Accessible stalls and signs follow the ADA "
+            "Standards and the local code.")
+
+
+class SidingTab(_GeoTab):
+    """Siding squares, panels or boards, and the trim around them."""
+    TITLE = "Siding"
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        from PySide6.QtWidgets import QSpinBox
+        from ..engine import exterior
+
+        def count(v, top=200):
+            s = QSpinBox()
+            s.setRange(0, top)
+            s.setValue(v)
+            return s
+        self.kind = _combo([(n, k) for k, (n, *_r) in exterior.KINDS.items()])
+        self.gables = count(2, 20)
+        self.openings = count(12)
+        self.outside = count(4, 50)
+        self.inside = count(0, 50)
+        self.waste = _spin(10, " %", 50, 1)
+        self._rows_in((
+            ("kind", "Siding", self.kind),
+            self._len("perim", "len", "Wall perimeter", "160"),
+            self._len("height", "len", "Wall height", "9"),
+            ("gables", "Gable ends", self.gables),
+            self._len("gw", "len", "Gable width", "30"),
+            self._len("gr", "len", "Gable rise", "7' 6\""),
+            ("openings", "Windows and doors", self.openings),
+            ("outside", "Outside corners", self.outside),
+            ("inside", "Inside corners", self.inside),
+            ("waste", "Waste", self.waste)))
+        self.update()
+
+    def result(self):
+        from ..engine import exterior
+        return exterior.siding(self.inches("perim") / 12,
+                               self.inches("height") / 12,
+                               self.gables.value(), self.inches("gw") / 12,
+                               self.inches("gr") / 12, self.openings.value(),
+                               outside_corners=self.outside.value(),
+                               inside_corners=self.inside.value(),
+                               kind=self.kind.currentData(),
+                               waste_pct=self.waste.value())
+
+    def html(self, r):
+        return self.mat(
+            f"{r['squares']:.1f} squares, {r['pieces']:,} pieces",
+            [("", self.A(r["net_sf"]), "of wall to cover, less openings"),
+             ("", f"{r['pieces']:,}", f"{r['name'].split(',')[0].lower()} "
+              f"pieces, {r['piece_ft']:g}' long, with "
+              f"{self.waste.value():g}% waste"),
+             ("", f"{r['starter_pieces']}", "starter strip, 12' pieces"),
+             ("", f"{r['j_pieces']}" if r["j_pieces"] else "",
+              f"J-channel, 12-1/2' pieces ({r['j_lf']:,.0f} LF around "
+              "openings and up the rakes)"),
+             ("", f"{r['outside_posts']}" if r["outside_posts"] else "",
+              "outside corner posts, 10'"),
+             ("", f"{r['inside_posts']}" if r["inside_posts"] else "",
+              "inside corner posts, 10'"),
+             ("", f"{r['nails_lb']} lb", "siding nails")],
+            "Openings count as 15 SF each, with 16 LF of J-channel. Soffit, "
+            "fascia and house wrap are separate.")

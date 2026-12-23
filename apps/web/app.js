@@ -142,13 +142,39 @@
         const bt = document.createElement("b"); bt.textContent = c.title;
         const sm = document.createElement("small"); sm.textContent = c.subtitle;
         t.append(bt, sm); b.append(ic, t);
-        b.addEventListener("click", () => c.key === "more" ? openMore() : c.key === "calc" ? openKeypad() : openTab(c.tab));
+        b.addEventListener("click", () => openCard(c));
         box.appendChild(b);
       }
       box.dataset.n = String(st.cards.length);
     }
     filter();
+    drawRecent();
     drawListButton();
+  }
+
+  // Recently used (Dec 23): the last cards opened, kept on this device,
+  // shown above the full list
+  const RECENT_KEY = "qcRecent";
+  function recentKeys() {
+    try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(v) ? v : []; }
+    catch (e) { return []; }
+  }
+  function openCard(c) {
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify([c.key, ...recentKeys().filter((k) => k !== c.key)].slice(0, 8))); }
+    catch (e) { /* private mode */ }
+    return c.key === "more" ? openMore() : c.key === "calc" ? openKeypad() : openTab(c.tab);
+  }
+  function drawRecent() {
+    const box = $("recent"), cards = document.querySelectorAll("#cards .card");
+    box.textContent = "";
+    const byKey = new Map([...cards].map((b) => [b.dataset.key, b]));
+    const keys = recentKeys().filter((k) => byKey.has(k)).slice(0, 4);
+    for (const k of keys) {
+      const b = byKey.get(k).cloneNode(true);
+      b.addEventListener("click", () => byKey.get(k).click());
+      box.appendChild(b);
+    }
+    $("recentWrap").hidden = !keys.length || !!$("search").value.trim();
   }
 
   function filter() {
@@ -191,11 +217,18 @@
   let padMode = "basic";
   try { padMode = localStorage.getItem("qcPadMode") || "basic"; } catch (e) { /* private mode */ }
   const OPS = new Set(["÷", "×", "−", "+"]), FNS = new Set(["AC", "⌫", "%", "±"]);
+  // what a screen reader says for keys whose face is a symbol
+  const SPOKEN = { "AC": "All clear", "\u232b": "Delete", "\u00f7": "Divide", "\u00d7": "Times", "\u2212": "Minus", "+": "Plus",
+    "=": "Equals", "%": "Percent", "\u00b1": "Plus or minus", ".": "Point", "(": "Open bracket", ")": "Close bracket",
+    "ft": "Feet", "in": "Inches", "/": "Fraction", "yd": "Yards", "m": "Metres", "sq": "Squared", "pow": "To the power of",
+    "sqrt": "Square root", "cbrt": "Cube root", "fact": "Factorial", "inv": "One over", "tenx": "Ten to the power of",
+    "pi": "Pi", "asin": "Inverse sine", "acos": "Inverse cosine", "atan": "Inverse tangent", "ans": "Last answer" };
   function buildKeys(box, rows, labels) {
     if (box.dataset.built) return;
     for (const row of rows) for (const k of row) {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = labels[k] || k; b.dataset.k = k;
+      if (SPOKEN[k]) b.setAttribute("aria-label", SPOKEN[k]);
       if (k === "=") b.className = "eq"; else if (OPS.has(k)) b.className = "op"; else if (FNS.has(k)) b.className = "fn";
       b.addEventListener("click", () => press(k));
       box.appendChild(b);
@@ -485,7 +518,7 @@
 
   // ---- the bar, search and Copy Results
   $("back").addEventListener("click", () => { listOpen = false; call("home").then(draw); });
-  $("search").addEventListener("input", filter);
+  $("search").addEventListener("input", () => { filter(); drawRecent(); });
   document.querySelectorAll(".units button").forEach((b) => b.addEventListener("click", () => {
     try { localStorage.setItem("qcUnits", b.dataset.u); } catch (e) { /* private mode */ }
     call("units", { u: b.dataset.u }).then(draw);

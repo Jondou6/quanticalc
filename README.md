@@ -1,6 +1,6 @@
 # QuantiCalc
 
-QuantiSheet's construction calculators as an app of their own: Concrete, Brick & Block, Steel & Rebar, Plaster & Stucco, Tiles & Flooring, Paint, Drywall, Roofing, Earthwork & Haul, Aggregate / Asphalt, Framing & Lumber, Structural, MEP, Unit Converter and More. The home screen has a search box, and every calculator works in Imperial or Metric.
+QuantiSheet's construction calculators as an app of their own: a Calculator card (Basic, Scientific and a Feet-Inch keypad for tape-measure lengths), Concrete, Brick & Block, Steel & Rebar, Plaster & Stucco, Tiles & Flooring, Paint, Drywall, Roofing, Earthwork & Haul, Aggregate / Asphalt, Framing & Lumber, Structural, MEP, Stairs, Triangles & Rafters, Circles & Arcs, Fence & Deck, Pavers & Parking, Siding & Trim, Unit Converter and Date & Time. The home screen has a search box with the recently used cards first, every calculator works in Imperial or Metric, and My List keeps answers to copy or share together.
 
 **One engine, two apps.** This package is the only copy of the calculators. [QuantiSheet](https://quantisheet.com) installs it and re-exports it under its old module names (`app/calculators.py` and the rest), so a new calculator, formula change or bug fix made here reaches QuantiSheet and QuantiCalc together.
 
@@ -16,7 +16,12 @@ QuantiSheet's construction calculators as an app of their own: Concrete, Brick &
 quanticalc/
   engine/   the math: standard library only, no Qt, no app imports
             calculators, sitecalc, structcalc, tradecalc, mepcalc, haul,
-            calcunits, calchome (the 15 cards + search), datecalc, dmoney
+            calcunits, calchome (the cards, search, recently used),
+            datecalc, dmoney, keypad (Basic and Scientific), ftin
+            (Feet-Inch), geocalc (stairs, triangles, rafters, circles),
+            outdoor (fence, deck), paving (pavers, parking lots),
+            exterior (siding and trim),
+            joblist (My List)
   ui/       the forms: card home and every calculator tab (Qt)
             host.py     what the host app plugs in (theme, takeoff,
                         roof reports, Add to Estimate); standalone defaults

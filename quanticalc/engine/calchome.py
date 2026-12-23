@@ -9,6 +9,8 @@ titles); a card with more than one tab shows the others as quick
 switches. "More" opens the calculators that are their own windows.
 """
 
+import json
+
 # (key, icon, title, subtitle, tab titles, extra search words)
 CARDS = [
     # Dec 19 (Jon): a regular and a scientific calculator, first
@@ -59,6 +61,18 @@ CARDS = [
     ("circle", "\u2B55", "Circles & Arcs", "Area, circumference, curves",
      ["Circles & Arcs"], "circle arc radius diameter circumference chord "
      "curve round"),
+    ("outdoor", "\U0001F3E1", "Fence & Deck",
+     "Posts, boards, joists, footings", ["Fence", "Deck"],
+     "fence posts pickets privacy rails gate deck joists decking boards "
+     "screws hangers footings ledger"),
+    ("paving", "\U0001F17F\ufe0f", "Pavers & Parking",
+     "Pavers, sealcoat, striping, crack fill", ["Pavers", "Parking Lot"],
+     "pavers patio walkway base sand parking lot sealcoat seal coat "
+     "striping stripes paint crack fill asphalt maintenance ada stalls"),
+    ("siding", "\U0001F3E0", "Siding & Trim",
+     "Squares, panels, J-channel, corners", ["Siding"],
+     "siding vinyl fiber cement hardie lap squares j-channel starter strip "
+     "corner posts gable exterior"),
     ("convert", "\U0001F4CF", "Unit Converter",
      "Feet-inches, metric, volume, weight", ["Unit Converter"],
      "convert metric feet inches meters yards gallons kg"),
@@ -105,6 +119,12 @@ ICONS = {
         '<path d="M4 20h16L4 6z"/><path d="M4 16h4v4"/>',
     'circle':
         '<circle cx="12" cy="12" r="8"/><path d="M12 12h8"/><circle cx="12" cy="12" r=".6"/>',
+    'outdoor':
+        '<path d="M4 20V8l2-3 2 3v12M10 20V8l2-3 2 3v12M16 20V8l2-3 2 3v12"/><path d="M3 11h18M3 16h18"/>',
+    'paving':
+        '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
+    'siding':
+        '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M5 13h14M5 16h14M5 19h14"/>',
     'convert':
         '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
     'more':
@@ -147,3 +167,35 @@ def matches(card, text):
 def card_for_tab(cards_, tab):
     """The card a tab belongs to (for its quick switches)."""
     return next((c for c in cards_ if tab in c["tabs"]), None)
+
+
+# Recently used (Dec 23): the desktop puts the last cards opened first, kept
+# through the host's settings store; the phones keep their own in the browser
+RECENT_KEY = "calculators/recent"
+
+
+def recent():
+    from . import calcunits
+    try:
+        raw = calcunits._store[0](RECENT_KEY) if calcunits._store else None
+        keys = json.loads(raw) if raw else []
+        return [str(k) for k in keys][:8] if isinstance(keys, list) else []
+    except Exception:                                     # noqa: BLE001
+        return []
+
+
+def remember_opened(key):
+    from . import calcunits
+    keys = [key] + [k for k in recent() if k != key]
+    try:
+        if calcunits._store:
+            calcunits._store[1](RECENT_KEY, json.dumps(keys[:8]))
+    except Exception:                                     # noqa: BLE001
+        pass
+    return keys[:8]
+
+
+def recent_first(keys, last=None, n=4):
+    """The card keys with up to n recently used ones moved to the front."""
+    last = [k for k in (recent() if last is None else last) if k in keys][:n]
+    return last + [k for k in keys if k not in last]

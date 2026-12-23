@@ -5,9 +5,9 @@ from quanticalc.engine import calchome, calcunits, haul
 
 
 def test_sixteen_cards_and_search():
-    assert len(calchome.CARDS) == 19           # 15 + Calculator (Dec 19) + 3 (Dec 23)
+    assert len(calchome.CARDS) == 22           # 15 + Calculator (Dec 19) + 6 (Dec 23)
     keys = [c[0] for c in calchome.CARDS]
-    assert len(set(keys)) == 19
+    assert len(set(keys)) == 22
 
 
 def test_haul_engine():

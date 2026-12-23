@@ -751,13 +751,22 @@ class CardHome(QWidget):
         row.addWidget(words, 1)
         row.addWidget(go)
         self._parts[c["key"]] = (icon, words, go)
-        b.clicked.connect(lambda _c=False, card=c: self.open_card(card))
+        b.clicked.connect(lambda _c=False, card=c: self._open(card))
         return b
 
+    def _open(self, card):
+        """Open a card, and remember it: recently used come first (Dec 23)."""
+        calchome.remember_opened(card["key"])
+        r = self.open_card(card)
+        self.filter()
+        return r
+
     def shown(self):
-        """The keys of the cards the search leaves showing."""
+        """The keys of the cards the search leaves showing: the recently
+        used first while nothing is typed."""
         t = self.search.text()
-        return [c["key"] for c in self.cards if calchome.matches(c, t)]
+        keys = [c["key"] for c in self.cards if calchome.matches(c, t)]
+        return keys if t.strip() else calchome.recent_first(keys)
 
     def filter(self, *_):
         keep = self.shown()
