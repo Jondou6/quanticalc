@@ -36,7 +36,9 @@
       <div class="seg" role="group" aria-label="Calculator">
         <button type="button" data-mode="basic" class="on">Basic</button>
         <button type="button" data-mode="sci">Scientific</button>
+        <button type="button" data-mode="ftin">Feet-Inch</button>
       </div>
+      <select id="kdenom" class="kdenom" aria-label="Round to" title="Round answers to this fraction of an inch" hidden></select>
       <div class="seg" id="angle" role="group" aria-label="Angle">
         <button type="button" data-k="deg" class="on">Deg</button>
         <button type="button" data-k="rad">Rad</button>
@@ -45,9 +47,11 @@
     <div class="screen">
       <input id="kexpr" inputmode="none" autocomplete="off" spellcheck="false" aria-label="Expression" placeholder="0">
       <div id="kval" class="kval" aria-live="polite">0</div>
+      <div id="klines" class="klines" hidden></div>
     </div>
     <div id="ksci" class="kgrid sci" hidden></div>
     <div id="kbasic" class="kgrid basic"></div>
+    <div id="kftin" class="kgrid ftin" hidden></div>
     <div class="khist" id="khist"></div>
   </section>
   <section id="calc" hidden>

@@ -82,7 +82,10 @@ h1{margin:4px 0 2px;font-size:26px}
 .kval.prev{color:var(--muted);font-size:32px}
 .kgrid{display:grid;gap:8px;margin-bottom:8px}
 .kgrid.basic{grid-template-columns:repeat(4,1fr)}
-.kgrid.sci{grid-template-columns:repeat(5,1fr)}
+.kgrid.sci,.kgrid.ftin{grid-template-columns:repeat(5,1fr)}
+.kgrid.ftin button.fn{font-size:18px}
+.klines{color:var(--muted);font:500 14px system-ui,sans-serif;margin-top:6px;line-height:1.5}
+.kdenom{border:1px solid var(--line2);border-radius:20px;background:var(--card);color:var(--text);font-weight:700;padding:6px 10px}
 .kgrid button{height:62px;border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:600 24px system-ui,sans-serif;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .05s,filter .1s}
 .kgrid.sci button{height:48px;font-size:16px;background:var(--card)}
 .kgrid button:active{transform:scale(.96);filter:brightness(1.25)}

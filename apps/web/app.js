@@ -171,49 +171,70 @@
     }
     box.dataset.built = "1";
   }
+  const FT_FNS = new Set(["ft", "in", "/", "yd", "m", "(", ")"]);
+  const isFt = () => padMode === "ftin";
+  const padFn = (n) => (isFt() ? "ftin_" : "keypad_") + n;
   function drawKeypad(st) {
     if (st.basic) { buildKeys($("kbasic"), st.basic, st.labels); buildKeys($("ksci"), st.sci, st.labels); }
+    if (st.ftin) {
+      buildKeys($("kftin"), st.ftin, st.ftlabels);
+      $("kftin").querySelectorAll("button").forEach((b) => { if (FT_FNS.has(b.dataset.k)) b.className = "fn"; });
+      const sel = $("kdenom");
+      if (!sel.options.length) for (const d of st.denoms) { const o = document.createElement("option"); o.value = "1/" + d; o.textContent = "1/" + d + "\u2033"; sel.appendChild(o); }
+    }
     $("ksci").hidden = padMode !== "sci";
+    $("kbasic").hidden = isFt();
+    $("kftin").hidden = !isFt();
     $("angle").hidden = padMode !== "sci";
+    $("kdenom").hidden = !isFt();
+    if (isFt() && st.denom) $("kdenom").value = "1/" + st.denom;
     document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === padMode));
     document.querySelectorAll("#angle button").forEach((b) => b.classList.toggle("on", b.dataset.k === st.angle));
     const ex = $("kexpr");
+    ex.placeholder = isFt() ? "12\u2032 6-3/8\u2033" : "0";
     if (document.activeElement !== ex || st.pressed) ex.value = st.expr === "0" ? "" : st.expr;
     const v = $("kval");
     v.className = "kval";
     if (st.error) {
       if (st.pressed === "=") { v.textContent = st.error; v.classList.add("err"); }
-      else { v.classList.add("prev"); v.textContent = "…"; }
+      else { v.classList.add("prev"); v.textContent = "\u2026"; }
     } else {
       v.textContent = st.value;
       if (!st.done && st.expr !== "0") v.classList.add("prev");
     }
+    const lines = $("klines");
+    lines.textContent = (!st.error && st.lines && st.lines.length) ? st.lines.join("  \u00b7  ") : "";
+    lines.hidden = !lines.textContent;
     const h = $("khist"); h.textContent = "";
     for (const [e, val] of (st.history || []).slice(0, 6)) {
       const d = document.createElement("div");
       const a = document.createElement("span"); a.textContent = e + " =";
       const b = document.createElement("b"); b.textContent = val;
       d.append(a, b);
-      d.addEventListener("click", () => call("keypad_set", { expr: e }).then(draw));
+      d.addEventListener("click", () => call(padFn("set"), { expr: e }).then(draw));
       h.appendChild(d);
     }
     document.title = "Calculator - QuantiCalc";
   }
-  function press(k) { return call("keypad_press", { key: k }).then(draw); }
-  function openKeypad() { call("keypad_open").then((st) => { draw(st); window.scrollTo(0, 0); }); }
+  function press(k) { return call(padFn("press"), { key: k }).then(draw); }
+  function openKeypad() { call(padFn("open")).then((st) => { draw(st); window.scrollTo(0, 0); }); }
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
     padMode = b.dataset.mode;
     try { localStorage.setItem("qcPadMode", padMode); } catch (e) { /* private mode */ }
-    call("keypad_open").then(draw);
+    call(padFn("open")).then(draw);
   }));
   document.querySelectorAll("#angle button").forEach((b) => b.addEventListener("click", () => press(b.dataset.k)));
-  $("kexpr").addEventListener("input", () => call("keypad_set", { expr: $("kexpr").value }).then(draw));
-  // a keyboard works too: digits, + - * / ^ ( ) . %, Enter, Backspace, Esc
-  const KEYMAP = { "*": "×", "/": "÷", "-": "−", "+": "+", "Enter": "=", "=": "=", "Backspace": "⌫", "Escape": "AC",
+  $("kdenom").addEventListener("change", () => press($("kdenom").value));
+  $("kexpr").addEventListener("input", () => call(padFn("set"), { expr: $("kexpr").value }).then(draw));
+  // a keyboard works too: digits, + - * / ^ ( ) . %, Enter, Backspace, Esc;
+  // on Feet-Inch, ' and " are feet and inches and / is a fraction
+  const KEYMAP = { "*": "\u00d7", "/": "\u00f7", "-": "\u2212", "+": "+", "Enter": "=", "=": "=", "Backspace": "\u232b", "Escape": "AC",
     "^": "pow", "(": "(", ")": ")", ".": ".", "%": "%", "!": "fact" };
+  const FT_KEYMAP = { "*": "\u00d7", "x": "\u00d7", "/": "/", "-": "\u2212", "+": "+", "Enter": "=", "=": "=", "Backspace": "\u232b",
+    "Escape": "AC", "(": "(", ")": ")", ".": ".", "'": "ft", "\"": "in", "f": "ft", "i": "in" };
   document.addEventListener("keydown", (e) => {
-    if ($("keypad").hidden || e.target === $("kexpr") || e.metaKey || e.ctrlKey || e.altKey) return;
-    const k = /^[0-9]$/.test(e.key) ? e.key : KEYMAP[e.key];
+    if ($("keypad").hidden || e.target === $("kexpr") || e.target === $("kdenom") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = /^[0-9]$/.test(e.key) ? e.key : (isFt() ? FT_KEYMAP : KEYMAP)[e.key];
     if (!k) return;
     e.preventDefault();
     press(k);

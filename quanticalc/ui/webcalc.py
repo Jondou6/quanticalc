@@ -186,3 +186,41 @@ def keypad_set(expr):
     _PAD["pad"].done = False
     _PAD["pad"].expr_ans = _PAD["pad"].ans
     return dict(_PAD["pad"].state(), page="keypad")
+
+
+# ---- the Feet-Inch keypad (Dec 23) ------------------------------------------
+# Lengths in feet, inches and fractions (engine/ftin.py); drawn by the page
+# like the other keypad, every press worked out here.
+_FT = {"pad": None}
+
+
+def _ftpad():
+    from ..engine import ftin
+    if _FT["pad"] is None:
+        _FT["pad"] = ftin.FtInPad()
+    return _FT["pad"]
+
+
+def ftin_open():
+    from ..engine import ftin
+    return dict(_ftpad().state(), page="keypad", ftin=ftin.KEYS,
+                ftlabels=ftin.LABELS, denoms=list(ftin.DENOMS))
+
+
+def ftin_press(key):
+    from ..engine import ftin
+    try:
+        st = _ftpad().press(key)
+    except ftin.FtInError:
+        st = _ftpad().state()
+    return dict(st, page="keypad", pressed=key)
+
+
+def ftin_set(expr):
+    """Typed straight into the display (a keyboard)."""
+    p = _ftpad()
+    p.expr = str(expr or "")[:500]
+    p.done = False
+    p.close_in = False
+    p.expr_ans = p.ans
+    return dict(p.state(), page="keypad")
