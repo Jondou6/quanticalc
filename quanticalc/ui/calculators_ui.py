@@ -2109,6 +2109,12 @@ class CalculatorDialog(QDialog):
         # Dec 19 (Jon): the regular and scientific calculator
         from .keypad_ui import KeypadTab
         self.keypad = KeypadTab(doc)
+        # Dec 23 (Jon): stairs, right triangles and rafters, circles and arcs
+        from . import geocalc_ui as gu
+        self.stairs = gu.StairsTab(doc, self.units)
+        self.triangle = gu.TriangleTab(doc, self.units)
+        self.rafter = gu.RafterTab(doc, self.units)
+        self.circle = gu.CircleTab(doc, self.units)
         for w, name in ((self.rebar, "Rebar"), (self.beam, "Beam / Header"),
                         (self.column, "Column / Post"),
                         (self.footing, "Footing Size"),
@@ -2125,7 +2131,11 @@ class CalculatorDialog(QDialog):
                         (self.framing, "Framing && Lumber"),
                         (self.convert, "Unit Converter"),
                         (self.weight, "Steel && Rebar Weight"),
-                        (self.keypad, "Calculator")):
+                        (self.keypad, "Calculator"),
+                        (self.stairs, "Stairs"),
+                        (self.triangle, "Right Triangle"),
+                        (self.rafter, "Rafter"),
+                        (self.circle, "Circles && Arcs")):
             # the longer forms scroll rather than stretch the window
             area = QScrollArea()
             area.setWidgetResizable(True)

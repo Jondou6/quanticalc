@@ -54,7 +54,13 @@ def card_example(card, tabs):
         webcalc.keypad_open()
         for k in "1250×1.0825=":
             p = webcalc.keypad_press(k)
-        return example([("Type", "1250 × 1.0825")], f'<div class="big">{e(p["value"])}</div>')
+        out = example([("Type", "1250 × 1.0825")], f'<div class="big">{e(p["value"])}</div>')
+        webcalc.ftin_open()
+        f = webcalc.ftin_set("12' 6-3/8\" + 4' 9-1/2\"")
+        out += '<h3 class="name">Feet-Inch</h3>' + example(
+            [("Type", "12' 6-3/8\" + 4' 9-1/2\"")],
+            f'<div class="big">{e(f["value"])}</div><p>{e(" · ".join(f["lines"][:2]))}</p>')
+        return out
     if card["key"] == "more":
         # fixed dates: the page is the same whatever day it is built
         m = webcalc.more_open()

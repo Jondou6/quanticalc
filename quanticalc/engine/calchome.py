@@ -49,6 +49,16 @@ CARDS = [
      "beam header column post footing metal stud cfs"),
     ("mep", "\u26A1", "MEP", "Electrical, ductwork",
      ["Electrical", "Ductwork"], "wire voltage drop conduit duct hvac"),
+    # Dec 23 (Jon): layout geometry
+    ("stairs", "\U0001FA9C", "Stairs", "Risers, treads, stringers",
+     ["Stairs"], "stair steps riser tread stringer rise run code"),
+    ("triangle", "\U0001F4D0", "Triangles & Rafters",
+     "Pitch, diagonal, rafter length", ["Right Triangle", "Rafter"],
+     "right triangle pitch slope rafter diagonal hypotenuse square 3-4-5 "
+     "ramp angle"),
+    ("circle", "\u2B55", "Circles & Arcs", "Area, circumference, curves",
+     ["Circles & Arcs"], "circle arc radius diameter circumference chord "
+     "curve round"),
     ("convert", "\U0001F4CF", "Unit Converter",
      "Feet-inches, metric, volume, weight", ["Unit Converter"],
      "convert metric feet inches meters yards gallons kg"),
@@ -89,6 +99,12 @@ ICONS = {
         '<path d="M4 21h16M6 21V8M18 21V8M12 21V8"/><path d="M3 8l9-5 9 5z"/>',
     'mep':
         '<path d="M13 2 5 14h6l-1 8 8-12h-6z"/>',
+    'stairs':
+        '<path d="M3 20h4v-4h4v-4h4V8h4V4h2"/><path d="M3 20h18"/>',
+    'triangle':
+        '<path d="M4 20h16L4 6z"/><path d="M4 16h4v4"/>',
+    'circle':
+        '<circle cx="12" cy="12" r="8"/><path d="M12 12h8"/><circle cx="12" cy="12" r=".6"/>',
     'convert':
         '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
     'more':
