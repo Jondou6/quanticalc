@@ -50,8 +50,25 @@
     return doc.body.firstChild.innerHTML;
   }
 
+  // the card home comes ready-made in the page (build_web.py), so it shows
+  // at once; a card tapped before Python is ready opens when it is
+  let ready = null;
+  const pyReady = new Promise((ok) => { ready = ok; });
+  busy = pyReady;
+  function homeFirst() {
+    try {
+      const h = JSON.parse($("qchome").textContent);
+      if (!h || !h.cards) return false;
+      let units = "imperial";
+      try { units = localStorage.getItem("qcUnits") || "imperial"; } catch (e) { /* private mode */ }
+      draw({ page: "home", cards: h.cards, tabs: h.tabs, units });
+      $("loading").hidden = true;
+      return true;
+    } catch (e) { return false; }
+  }
   async function start() {
     say("Loading the calculators…");
+    const shown = homeFirst();
     const s = document.createElement("script");
     s.src = new URL("pyodide/pyodide.js", BASE).href;
     await new Promise((ok, no) => { s.onload = ok; s.onerror = () => no(new Error("Couldn't load the calculators - check your connection and reload.")); document.head.appendChild(s); });
@@ -69,12 +86,23 @@
     ].join("\n"));
     let units = null;
     try { units = localStorage.getItem("qcUnits"); } catch (e) { /* private mode */ }
-    draw(await call("open", { units: units || null }));
+    const st = JSON.parse(py.globals.get("qc_call")("open", JSON.stringify({ units: units || null })));
+    if (!shown || !waiting) draw(st);
     $("loading").hidden = true;
+    ready();
   }
 
+  let waiting = 0;
   function call(name, args) {
+    if (!py) {
+      // tapped before Python is ready: say so, then carry on when it is
+      waiting++;
+      say("Getting the calculators ready…");
+      $("loading").hidden = false;
+      $("home").hidden = true;
+    }
     const run = busy.then(() => {
+      if (waiting) { waiting = 0; $("loading").hidden = true; }
       $("err").hidden = true;
       const out = py.globals.get("qc_call")(name, JSON.stringify(args || {}));
       return JSON.parse(out);

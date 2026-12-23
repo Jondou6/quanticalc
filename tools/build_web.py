@@ -92,6 +92,28 @@ def build_site(out):
     print(f"QuantiCalc {__version__} examples site: {out}")
 
 
+HOME_PY = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from quanticalc.ui import webqt
+webqt.install(force=True)
+from quanticalc.ui import webcalc
+st = webcalc.open(units="imperial")
+print(json.dumps({"cards": st["cards"], "tabs": st["tabs"]}))
+"""
+
+
+def home_json():
+    """The card home's cards and tab names as JSON, for the page to draw
+    before Python has loaded (made in a fresh Python with the headless Qt
+    stand-in, as the phones run it)."""
+    import subprocess
+    r = subprocess.run([sys.executable, "-c", HOME_PY, ROOT], check=True,
+                       capture_output=True, text=True)
+    # inside <script type="application/json">: keep "</" out of it
+    return r.stdout.strip().replace("</", "<\\/")
+
+
 def build_app(out):
     if os.path.isdir(out):
         shutil.rmtree(out)
@@ -103,6 +125,13 @@ def build_app(out):
             text = f.read()
         with open(p, "w", encoding="utf-8") as f:
             f.write(text.replace("__VERSION__", __version__))
+    # the card home, worked out now so the page shows it at once while
+    # Python loads (Dec 23: "faster start-up")
+    p = os.path.join(out, "index.html")
+    with open(p, encoding="utf-8") as f:
+        text = f.read()
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(text.replace("__HOME__", home_json()))
     os.makedirs(os.path.join(out, "py"))
     package_zip(os.path.join(out, "py", "quanticalc.zip"))
     pyo = os.path.join(out, "pyodide")
