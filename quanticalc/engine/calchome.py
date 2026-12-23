@@ -59,6 +59,10 @@ CARDS = [
     ("circle", "\u2B55", "Circles & Arcs", "Area, circumference, curves",
      ["Circles & Arcs"], "circle arc radius diameter circumference chord "
      "curve round"),
+    ("outdoor", "\U0001F3E1", "Fence & Deck",
+     "Posts, boards, joists, footings", ["Fence", "Deck"],
+     "fence posts pickets privacy rails gate deck joists decking boards "
+     "screws hangers footings ledger"),
     ("convert", "\U0001F4CF", "Unit Converter",
      "Feet-inches, metric, volume, weight", ["Unit Converter"],
      "convert metric feet inches meters yards gallons kg"),
@@ -105,6 +109,8 @@ ICONS = {
         '<path d="M4 20h16L4 6z"/><path d="M4 16h4v4"/>',
     'circle':
         '<circle cx="12" cy="12" r="8"/><path d="M12 12h8"/><circle cx="12" cy="12" r=".6"/>',
+    'outdoor':
+        '<path d="M4 20V8l2-3 2 3v12M10 20V8l2-3 2 3v12M16 20V8l2-3 2 3v12"/><path d="M3 11h18M3 16h18"/>',
     'convert':
         '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
     'more':

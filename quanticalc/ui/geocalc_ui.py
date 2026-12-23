@@ -259,3 +259,103 @@ class ListDialog:
         fill()
         d.list_widget = lw
         return d
+
+
+class FenceTab(_GeoTab):
+    """Posts, rails, boards and post-hole concrete for a board fence."""
+    TITLE = "Fence"
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        from PySide6.QtWidgets import QSpinBox
+        self.gates = QSpinBox()
+        self.gates.setRange(0, 20)
+        self.gates.setValue(1)
+        self.bag = _combo([("80 lb bags", 80), ("60 lb bags", 60),
+                           ("50 lb bags", 50)])
+        self._rows_in((
+            self._len("length", "len", "Fence length", "150"),
+            self._len("height", "len", "Height", "6"),
+            self._len("spacing", "len", "Post spacing", "8"),
+            ("gates", "Gates", self.gates),
+            self._len("gate", "len", "Gate width", "4"),
+            self._len("board", "small", "Board width", "5-1/2"),
+            self._len("gap", "small", "Gap between boards", "0"),
+            ("bag", "Post concrete", self.bag)))
+        self.update()
+
+    def result(self):
+        from ..engine import outdoor
+        return outdoor.fence(self.inches("length") / 12,
+                             self.inches("height") / 12,
+                             self.inches("spacing") / 12, self.gates.value(),
+                             self.inches("gate") / 12, self.inches("board"),
+                             self.inches("gap"), bag_lb=self.bag.currentData())
+
+    def html(self, r):
+        return self.mat(
+            f"{r['posts']} posts, {r['boards']:,} boards",
+            [("", f"{r['posts']}", f"posts, {self.D(r['post_length'] * 12)} "
+              "long (4x4)"),
+             ("", f"{r['rails']}", f"rails, {r['rails_per_section']} per "
+              f"section ({r['sections']} sections)"),
+             ("", f"{r['boards']:,}", f"boards, {self.D(r['board_height'] * 12)}"
+              " tall, with 5% waste"),
+             ("", f"{r['bags']}", f"bags of concrete ({r['bag_lb']} lb), holes "
+              f"{self.D(r['hole_depth_in'])} deep"),
+             ("", f"{r['nails']:,}", "nails or screws (2 per board per rail)"),
+             ("", f"{r['gates']}",
+              "gate kit" if r["gates"] == 1 else "gate kits")],
+            "Call 811 before you dig. Post depth and footing follow the local "
+            "code and frost line.")
+
+
+class DeckTab(_GeoTab):
+    """Joists, decking, screws, hangers and footings for a rectangular deck."""
+    TITLE = "Deck"
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        self.kind = _combo([("Attached to the house (ledger)", True),
+                            ("Freestanding", False)])
+        self.spacing = _combo([('16" o.c.', 16), ('12" o.c.', 12),
+                               ('24" o.c.', 24)])
+        self.blen = _combo([(f"{n}' boards", n) for n in (16, 12, 20, 10, 8)])
+        self.pattern = _combo([("Straight", False), ("Diagonal", True)])
+        self._rows_in((
+            ("kind", "Deck", self.kind),
+            self._len("length", "len", "Length (along the house)", "16"),
+            self._len("width", "len", "Width (out from the house)", "12"),
+            ("spacing", "Joist spacing", self.spacing),
+            self._len("board", "small", "Deck board width", "5-1/2"),
+            ("blen", "Board length", self.blen),
+            ("pattern", "Pattern", self.pattern)))
+        self.update()
+
+    def result(self):
+        from ..engine import outdoor
+        return outdoor.deck(self.inches("length") / 12,
+                            self.inches("width") / 12,
+                            self.spacing.currentData(), self.inches("board"),
+                            board_length=self.blen.currentData(),
+                            attached=self.kind.currentData(),
+                            diagonal=self.pattern.currentData())
+
+    def html(self, r):
+        return self.mat(
+            f"{r['boards']:,} deck boards, {r['joists']} joists",
+            [("", self.A(r["area_sf"]), "of deck"),
+             ("", f"{r['joists']}", f"joists, {self.D(r['joist_length'] * 12)} "
+              f"long, {self.spacing.currentText()}"),
+             ("", f"{r['boards']:,}", f"deck boards, {r['board_length']}' long, "
+              f"with {r['waste_pct']:g}% waste"),
+             ("", f"{r['screws']:,}", "deck screws (2 per board per joist)"),
+             ("", f"{r['hangers']}", "joist hangers"),
+             ("", f"{r['beams']}", f"beam{'s' if r['beams'] > 1 else ''}, "
+              f"{self.D(r['beam_length'] * 12)} long"),
+             ("", f"{r['posts']}", "posts and footings"),
+             ("", self.D(r["rim_lf"] * 12), "rim and end joists"),
+             ("", self.D(r["ledger_lf"] * 12) if r["ledger_lf"] else "",
+              "ledger board, bolted to the house")],
+            "Quantities only: joist size, beam size and footing size follow "
+            "the span tables and local code (IRC R507).")

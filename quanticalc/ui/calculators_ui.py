@@ -2115,6 +2115,8 @@ class CalculatorDialog(QDialog):
         self.triangle = gu.TriangleTab(doc, self.units)
         self.rafter = gu.RafterTab(doc, self.units)
         self.circle = gu.CircleTab(doc, self.units)
+        self.fence = gu.FenceTab(doc, self.units)
+        self.deck = gu.DeckTab(doc, self.units)
         for w, name in ((self.rebar, "Rebar"), (self.beam, "Beam / Header"),
                         (self.column, "Column / Post"),
                         (self.footing, "Footing Size"),
@@ -2135,7 +2137,9 @@ class CalculatorDialog(QDialog):
                         (self.stairs, "Stairs"),
                         (self.triangle, "Right Triangle"),
                         (self.rafter, "Rafter"),
-                        (self.circle, "Circles && Arcs")):
+                        (self.circle, "Circles && Arcs"),
+                        (self.fence, "Fence"),
+                        (self.deck, "Deck")):
             # the longer forms scroll rather than stretch the window
             area = QScrollArea()
             area.setWidgetResizable(True)
