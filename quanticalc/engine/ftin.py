@@ -251,7 +251,11 @@ class _Parser:
 # ---- showing a value ------------------------------------------------------
 
 def _num(v, digits=4):
-    s = f"{v:,.{digits}f}".rstrip("0").rstrip(".")
+    # half up, as people round (128.125 sq ft shows as 128.13, not 128.12)
+    from decimal import ROUND_HALF_UP, Decimal
+    q = Decimal(repr(float(v))).quantize(Decimal(1).scaleb(-digits),
+                                         rounding=ROUND_HALF_UP)
+    s = f"{q:,.{digits}f}".rstrip("0").rstrip(".")
     return "0" if s in ("-0", "") else s
 
 
