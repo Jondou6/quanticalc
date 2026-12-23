@@ -38,7 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 
 from quanticalc.engine import calculators as calc  # noqa: E402
-from quanticalc.engine import ftin, geocalc, mepcalc, sitecalc, tradecalc  # noqa: E402
+from quanticalc.engine import ftin, geocalc, mepcalc, outdoor, sitecalc, tradecalc  # noqa: E402
 
 TODAY = "2026-12-23"
 BASE = "https://quantisheet.com"
@@ -86,6 +86,10 @@ TOOLS = [
      "Feet, inches and fractions added, subtracted, multiplied and divided, with square feet and cubic yards."),
     ("stairs", "Stair calculator",
      "Risers, treads, total run and stringer length from the floor-to-floor height, checked against IRC and IBC limits."),
+    ("fence", "Fence calculator",
+     "Posts, rails, boards and post-hole concrete for privacy and picket fences, with gates."),
+    ("deck", "Deck calculator",
+     "Joists, deck boards, screws, hangers, beams and footings for attached and freestanding decks."),
 ]
 
 
@@ -437,6 +441,106 @@ def stairs_page():
         examples=examples, body=body, faq=faq)
 
 
+# ---- fence (Dec 23: QuantiCalc 0.4.1's Fence & Deck card)
+def fence_page():
+    def run(tab, size, length, height, spacing=8, gates=0, board=5.5, gap=0.0, bag=80):
+        r = outdoor.fence(length, height, spacing, gates, 4, board, gap, bag_lb=bag)
+        return example(
+            tab, size + [("Post spacing", f"{n2(spacing)} ft"), ("Gates", gates),
+                         ("Boards", f"{n2(board)} in wide" + (f", {n2(gap)} in gap" if gap else ", no gap"))],
+            "Posts", str(r["posts"]), f"posts, {r['post_length']} ft long",
+            [("Rails", f"{r['rails']} ({r['rails_per_section']} per section)"),
+             ("Boards", f"{r['boards']:,} with 5% waste"),
+             ("Concrete", f"{r['bags']} bags of {r['bag_lb']} lb"),
+             ("Post holes", f"{ftin.feet_inches(r['hole_depth_in'])} deep"),
+             ("Nails or screws", f"{r['nails']:,}")],
+            note="Holes go a third of the post's height into the ground, plus 6 inches. Call 811 before you dig.")
+
+    examples = [
+        run("Privacy, 6 ft", [("Length", "150 ft"), ("Height", "6 ft")], 150, 6, gates=1),
+        run("Picket, 4 ft", [("Length", "100 ft"), ("Height", "4 ft")], 100, 4, gates=1, board=3.5, gap=2.5),
+        run("Long run", [("Length", "400 ft"), ("Height", "6 ft")], 400, 6, gates=2),
+        run("Short run, 6 ft posts", [("Length", "48 ft"), ("Height", "6 ft")], 48, 6, spacing=6),
+    ]
+    r = outdoor.fence(150, 6, 8, 1, 4)
+    body = f"""
+      <h2>How the fence calculator works</h2>
+      <p>Take the gates out of the length, divide the rest by the post spacing and round up: those are the sections. Each straight run needs one more post than sections, and a gate splits a run in two. Boards are the fence length in inches divided by the board width plus any gap.</p>
+      <p class="formula">Sections = (length − gates) ÷ post spacing, rounded up · Posts = sections + runs · Boards = length × 12 ÷ (board + gap)</p>
+      <h2>Example: 150 ft of 6 ft privacy fence with a gate</h2>
+      <p>146 ft of fence at 8 ft spacing is {r['sections']} sections in two runs, so <strong>{r['posts']} posts</strong>, {r['rails']} rails (three per section on a 6 ft fence) and {r['boards']:,} boards with 5% waste. Each post sits in a {ftin.feet_inches(r['hole_depth_in'])} hole, which takes {r['bags']} bags of 80 lb concrete in all.</p>
+      <h2>Post spacing and depth</h2>
+      <p>8 ft is the usual spacing because rails come in 8 ft lengths; windy sites and vinyl panels may call for 6 ft. Go below the frost line where it's deeper than a third of the post, and follow the local code and any HOA rules.</p>"""
+    faq = [
+        ("How many posts do I need for 100 feet of fence?",
+         f"At 8 ft spacing in one straight run, {outdoor.fence(100, 6)['posts']} posts: 13 sections and one more post than sections."),
+        ("How many bags of concrete per fence post?",
+         f"For a 4x4 in a 10 in hole 2 ft 6 in deep, about {outdoor.fence(8, 6)['bags'] / 2:g} bags of 80 lb each."),
+        ("How many pickets for a 4 foot fence?",
+         "With 3-1/2 in pickets and 2-1/2 in gaps, two pickets per foot, plus 5% waste."),
+        ("Can I measure the fence line off a site plan?",
+         "Yes. Open the site plan in QuantiSheet, set the scale and trace the fence line; QuantiSheet gives you the length to use in its fence calculator."),
+    ]
+    return dict(
+        slug="fence",
+        title="Fence Calculator: Posts, Rails, Pickets and Concrete",
+        desc="How many fence posts, rails, boards and bags of concrete: worked examples for privacy and picket fences with gates. Run your own in QuantiSheet.",
+        h1="Fence Calculator: Posts, Rails, Boards and Concrete",
+        lede="Pick an example to see a fence line go in and the posts, rails, boards and concrete come out. To run your own fence, use the Fence & Deck card in QuantiSheet.",
+        cta="Run your own fence in QuantiSheet, or trace the fence line right on the site plan.",
+        examples=examples, body=body, faq=faq)
+
+
+# ---- deck
+def deck_page():
+    def run(tab, size, length, width, spacing=16, attached=True, diagonal=False, board_len=16):
+        r = outdoor.deck(length, width, spacing, board_length=board_len, attached=attached, diagonal=diagonal)
+        return example(
+            tab, size + [("Joists", f"{spacing} in on center"), ("Boards", f"5-1/2 in, {board_len} ft long"),
+                         ("Deck", "Attached (ledger)" if attached else "Freestanding"),
+                         ("Pattern", "Diagonal" if diagonal else "Straight")],
+            "Deck boards", f"{r['boards']:,}", f"boards, with {r['waste_pct']:g}% waste",
+            [("Joists", f"{r['joists']} at {ftin.feet_inches(r['joist_length'] * 12)}"),
+             ("Screws", f"{r['screws']:,}"), ("Joist hangers", str(r["hangers"])),
+             ("Posts and footings", str(r["posts"])),
+             ("Ledger", ftin.feet_inches(r["ledger_lf"] * 12) if r["ledger_lf"] else "None")],
+            note="Quantities only: joist, beam and footing sizes come from the span tables and the local code (IRC R507).")
+
+    examples = [
+        run("12 × 16 attached", [("Length", "16 ft"), ("Width", "12 ft")], 16, 12),
+        run("Freestanding", [("Length", "20 ft"), ("Width", "10 ft")], 20, 10, spacing=12, attached=False, board_len=12),
+        run("Diagonal boards", [("Length", "16 ft"), ("Width", "12 ft")], 16, 12, diagonal=True),
+        run("Big deck", [("Length", "24 ft"), ("Width", "16 ft")], 24, 16, board_len=12),
+    ]
+    r = outdoor.deck(16, 12)
+    body = f"""
+      <h2>How the deck calculator works</h2>
+      <p>Joists run out from the house: the length along the house in inches, divided by the spacing, plus one. Rows of deck boards run the other way: the width in inches divided by the board width plus the gap. Each row is as many boards as it takes to span the length.</p>
+      <p class="formula">Joists = length × 12 ÷ spacing + 1 · Rows = width × 12 ÷ (board + gap) · Screws = rows × joists × 2</p>
+      <h2>Example: a 12 × 16 ft deck on the house</h2>
+      <p>192 in ÷ 16 in + 1 = <strong>{r['joists']} joists</strong>, each 12 ft. 144 in ÷ 5-5/8 in is {r['rows']} rows of 16 ft boards, so {r['boards']} boards with 10% waste and {r['screws']:,} screws. A ledger bolted to the house carries one end; one beam on {r['posts']} posts and footings carries the other.</p>
+      <h2>Waste and spacing</h2>
+      <p>10% covers straight boards; diagonal boards take about 15%. Composite decking often needs 12 in joist spacing, or less on diagonals: check the board maker's guide.</p>"""
+    faq = [
+        ("How many deck boards do I need for a 12 × 12 deck?",
+         f"With 5-1/2 in boards and 1/8 in gaps, {outdoor.deck(12, 12)['rows']} rows of 12 ft boards: {outdoor.deck(12, 12, board_length=12)['boards']} boards with 10% waste."),
+        ("How many joists for a 16 foot deck?",
+         "At 16 in on center, 13 joists: 192 ÷ 16 + 1."),
+        ("How many deck screws per board?",
+         "Two at every joist the board crosses."),
+        ("Can QuantiSheet take the deck size off the plans?",
+         "Yes. Open the plan, set the scale and trace the deck; QuantiSheet gives you the length and width for its deck calculator."),
+    ]
+    return dict(
+        slug="deck",
+        title="Deck Calculator: Joists, Boards, Screws and Footings",
+        desc="How many joists, deck boards, screws, hangers and footings: worked examples for attached, freestanding and diagonal decks. Run your own in QuantiSheet.",
+        h1="Deck Calculator: Joists, Boards, Screws and Footings",
+        lede="Pick an example to see a deck size go in and the joists, boards, screws and footings come out. To run your own deck, use the Fence & Deck card in QuantiSheet.",
+        cta="Run your own deck in QuantiSheet, or trace it right on the plan.",
+        examples=examples, body=body, faq=faq)
+
+
 # ---- PDF scale checker
 def scale_check(stated, known_ft, measured_in):
     """Scales are paper inches per real foot: 1/4" = 1'-0" is 0.25."""
@@ -709,7 +813,7 @@ def main(site, out):
             f.write(text)
 
     for p in (concrete_page(), drywall_page(), conduit_page(), margin_page(), scale_page(),
-              feet_inches_page(), stairs_page()):
+              feet_inches_page(), stairs_page(), fence_page(), deck_page()):
         write(f"tools/{p['slug']}/index.html", build_tool(t, p))
     write("tools/index.html", build_hub(t))
     shutil.copyfile(os.path.join(HERE, "tools.css"), os.path.join(out, "tools", "tools.css"))
