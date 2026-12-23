@@ -307,7 +307,14 @@ jobs:
           if-no-files-found: ignore
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # The draft doesn't wait on iOS (Dec 23): GitHub sometimes can't start an
+    # xcode-27 runner and cancels the job after 15 minutes, which used to skip
+    # the whole draft. The iOS build goes to TestFlight from its own job;
+    # re-run just that job ("Re-run failed jobs") when it happens.
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.web.result == 'success' && needs.desktop.result == 'success' &&
+      needs.android.result == 'success'
     needs: [web, desktop, android, ios]
     runs-on: ubuntu-latest
     permissions:
