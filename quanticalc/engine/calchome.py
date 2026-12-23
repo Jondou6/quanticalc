@@ -63,6 +63,10 @@ CARDS = [
      "Posts, boards, joists, footings", ["Fence", "Deck"],
      "fence posts pickets privacy rails gate deck joists decking boards "
      "screws hangers footings ledger"),
+    ("paving", "\U0001F17F\ufe0f", "Pavers & Parking",
+     "Pavers, sealcoat, striping, crack fill", ["Pavers", "Parking Lot"],
+     "pavers patio walkway base sand parking lot sealcoat seal coat "
+     "striping stripes paint crack fill asphalt maintenance ada stalls"),
     ("convert", "\U0001F4CF", "Unit Converter",
      "Feet-inches, metric, volume, weight", ["Unit Converter"],
      "convert metric feet inches meters yards gallons kg"),
@@ -111,6 +115,8 @@ ICONS = {
         '<circle cx="12" cy="12" r="8"/><path d="M12 12h8"/><circle cx="12" cy="12" r=".6"/>',
     'outdoor':
         '<path d="M4 20V8l2-3 2 3v12M10 20V8l2-3 2 3v12M16 20V8l2-3 2 3v12"/><path d="M3 11h18M3 16h18"/>',
+    'paving':
+        '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
     'convert':
         '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
     'more':
