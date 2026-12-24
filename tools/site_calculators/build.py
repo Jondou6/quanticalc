@@ -38,7 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 
 from quanticalc.engine import calculators as calc  # noqa: E402
-from quanticalc.engine import disclaimer, ftin, geocalc, mepcalc, outdoor, sitecalc, tradecalc  # noqa: E402
+from quanticalc.engine import access, disclaimer, ftin, geocalc, mepcalc, outdoor, retaining, sitecalc, tradecalc  # noqa: E402
 
 TODAY = "2026-12-23"
 BASE = "https://quantisheet.com"
@@ -90,6 +90,10 @@ TOOLS = [
      "Posts, rails, boards and post-hole concrete for privacy and picket fences, with gates."),
     ("deck", "Deck calculator",
      "Joists, deck boards, screws, hangers, beams and footings for attached and freestanding decks."),
+    ("retaining-wall", "Retaining wall calculator",
+     "Block, caps, base, drainage stone and geogrid for block walls, and concrete and rebar for CMU and poured walls."),
+    ("ada-ramp", "ADA ramp calculator",
+     "Ramp runs, landings, length and handrails from the rise, checked against the 2010 ADA Standards and IBC 1012."),
 ]
 
 
@@ -541,6 +545,140 @@ def deck_page():
         examples=examples, body=body, faq=faq)
 
 
+# ---- retaining walls (Dec 24: QuantiCalc 0.6.0's Retaining Walls card)
+def retaining_page():
+    fi = ftin.feet_inches
+
+    def cy(c):
+        return f"{c['cy_with_waste']:.2f} CY"
+
+    def block(tab, length, height, kind="standard"):
+        r = retaining.srw(length, height, kind)
+        rows = [("Caps", str(r["caps_with_waste"])),
+                ("Gravel base", f"{cy(r['base'])} ({r['base_tons']:.1f} tons)"),
+                ("Drainage stone", f"{cy(r['drain'])} ({r['drain_tons']:.1f} tons)"),
+                ("Drain pipe", f"{fi(r['pipe_lf'] * 12)} of 4 in perforated"),
+                ("Geogrid", f"{r['grid_layers']} layers, {fi(r['grid_len'])} long" if r["grid_layers"] else "None needed")]
+        return example(
+            tab, [("Wall", "Segmental block (dry stack)"), ("Block", r["block_name"]),
+                  ("Length", f"{length} ft"), ("Height above grade", fi(height))],
+            "Wall block", f"{r['blocks_with_waste']:,}",
+            f"blocks: {r['courses']} courses × {r['per_course']}, with 5% waste", rows,
+            note=("Over 4 ft from the bottom of the base to the top: a permit and an engineered design are likely."
+                  if r["total"] + retaining.BASE_DEPTH_IN > 48 else
+                  "4 ft or less with nothing above it: often permit-exempt. Check locally."))
+
+    def cmu(tab, length, height):
+        r = retaining.cmu(length, height)
+        m = r["masonry"]
+        return example(
+            tab, [("Wall", "CMU block (grouted, reinforced)"), ("Block", r["unit"]),
+                  ("Length", f"{length} ft"), ("Height above grade", fi(height)), ("Below grade", "12 in")],
+            "CMU block", f"{m['units_with_waste']:,}", f"blocks for {m['net_sf']:,.0f} SF of wall, with 5% waste",
+            [("Grout", f"{m['grout']['order_cy']:g} CY"), ("Footing", f"{fi(r['footing_w'])} × {fi(r['footing_t'])}, {cy(r['footing'])}"),
+             ("Rebar", f"{r['steel']['lb']:,.0f} lb (#5 verticals, #4 horizontals at 16 in)"),
+             ("Drainage stone", cy(r["drain"]))],
+            note="The footing here is a rule-of-thumb starting size for pricing. An engineer sizes the real footing and steel.")
+
+    def poured(tab, length, height):
+        r = retaining.concrete(length, height, vert_sp=12, horiz_sp=12)
+        return example(
+            tab, [("Wall", "Poured concrete (cantilever)"), ("Stem", "8 in thick"),
+                  ("Length", f"{length} ft"), ("Height above grade", fi(height)), ("Below grade", "12 in")],
+            "Concrete", f"{r['concrete']['order_cy']:g} CY", "to order, stem and footing with 5% waste",
+            [("Stem", cy(r["stem_concrete"])), ("Footing", f"{fi(r['footing_w'])} × {fi(r['footing_t'])}, {cy(r['footing_concrete'])}"),
+             ("Forms", f"{r['form_sf']:,.0f} SF"), ("Rebar", f"{r['steel']['lb']:,.0f} lb")],
+            note="The footing here is a rule-of-thumb starting size for pricing. An engineer sizes the real footing and steel.")
+
+    examples = [
+        block("Garden wall", 30, 24, "garden"),
+        block("3 ft block wall", 50, 36),
+        block("4 ft with geogrid", 60, 48, "large"),
+        cmu("CMU wall", 40, 48),
+        poured("Poured wall", 40, 48),
+    ]
+    r = retaining.srw(50, 36)
+    body = f"""
+      <h2>How the retaining wall calculator works</h2>
+      <p>A block wall is the height above grade plus a buried course, divided by the block height and rounded up: those are the courses. Each course is the wall length divided by the block length. The wall sits on a compacted gravel base about a foot wider than the block and 6 in deep, with a foot of clean drainage stone and a perforated pipe behind it.</p>
+      <p class="formula">Courses = (height + buried) ÷ block height · Blocks per course = length ÷ block length · Base = length × (block depth + 12 in) × 6 in</p>
+      <h2>Example: 50 ft of 3 ft block wall</h2>
+      <p>36 in above grade plus {r['buried']:g} in buried is {r['total']:g} in, or <strong>{r['courses']} courses</strong> of 6 in block. 600 in ÷ 16 in is {r['per_course']} blocks a course, so {r['blocks_with_waste']} blocks with 5% waste and {r['caps_with_waste']} caps. Standard block usually stands about 3 ft without reinforcement, so this wall gets {r['grid_layers']} layers of geogrid. The block maker's chart sets the real layout.</p>
+      <h2>When a retaining wall needs a permit or an engineer</h2>
+      <p>Under the IBC and IRC (section 105.2), a retaining wall up to 4 ft from the bottom of the footing to the top is usually permit-exempt, unless it holds up a slope, driveway or building. The IRC (R404.4) calls for an engineered design over 48 in of soil held back, or over 24 in with a load above it. Where the drop is over 30 in and people walk near the top, add a guard. Your local code and building department always decide.</p>"""
+    faq = [
+        ("How many retaining wall blocks do I need?",
+         f"Divide the wall height (plus one buried course) by the block height for the courses, and the length by the block length for each course. 50 ft of 3 ft wall in 16 × 6 in block is {r['blocks_with_waste']} blocks with 5% waste."),
+        ("How much gravel goes behind a retaining wall?",
+         f"About a foot of clean stone behind the block, full height: {r['drain']['cy_with_waste']:.1f} CY for 50 ft of 3 ft wall, plus {r['base']['cy_with_waste']:.1f} CY of base under it."),
+        ("When does a retaining wall need geogrid?",
+         "When it is taller than the block can stand alone, often about 3 ft for standard block. The block maker's chart or an engineer sets the layers and length."),
+        ("Does a 4 foot retaining wall need a permit?",
+         "Often not, if it is 4 ft or less from the bottom of the footing to the top and holds nothing up. Taller, or with a slope or driveway above, it usually needs a permit and an engineered design."),
+    ]
+    return dict(
+        slug="retaining-wall",
+        title="Retaining Wall Calculator: Block, Gravel, Geogrid and Concrete",
+        desc="How many retaining wall blocks, caps, gravel and geogrid, and concrete and rebar for CMU and poured walls: worked examples with the permit and engineering limits. Run your own in QuantiSheet.",
+        h1="Retaining Wall Calculator: Block, Gravel, Geogrid and Concrete",
+        lede="Pick an example to see a wall go in and the block, base, drainage and steel come out. To run your own wall, use the Retaining Walls card in QuantiSheet.",
+        cta="Run your own retaining wall in QuantiSheet, or trace it right on the site plan.",
+        examples=examples, body=body, faq=faq)
+
+
+# ---- ADA ramps (Dec 24: QuantiCalc 0.5's Ramps card)
+def ramp_page():
+    fi = ftin.feet_inches
+
+    def run(tab, rise, slope="1:12", layout="straight"):
+        r = access.ramp(rise, slope, layout=layout)
+        fails = [c for c in r["checks"] if c[0] is False]
+        return example(
+            tab, [("Total rise", fi(rise)), ("Slope", r["slope_name"]), ("Layout", r["layout_name"]),
+                  ("Clear width", "36 in")],
+            "Ramp runs", f"{r['runs']} × {fi(r['run_len'])}",
+            f"{r['mid_landings']} landing{'s' if r['mid_landings'] != 1 else ''} between",
+            [("Rise per run", fi(r["run_rise"])), ("Footprint", f"{fi(r['length'])} × {fi(r['depth'])}"),
+             ("Unfolded with landings", fi(r["total_len"])),
+             ("Handrails", f"{fi(r['rail_lf'])}, both sides" if r["handrails"] else "Not needed (6 in or less)")],
+            verdict=fails[0][1] if fails else "", over=bool(fails))
+
+    examples = [
+        run("Small step", 6),
+        run("2 ft porch", 24),
+        run("4 ft switchback", 48, layout="U"),
+        run("Existing site, 1:10", 5, "1:10"),
+        run("Too steep", 8, "1:10"),
+    ]
+    r = access.ramp(48)
+    body = f"""
+      <h2>How the ramp calculator works</h2>
+      <p>An accessible ramp rises 1 in for every 12 in of run at most, and each run rises 30 in at most. Divide the total rise by 30 in and round up for the runs, multiply each run's rise by 12 for its length, and add a 60 in landing between runs and at the top and bottom. A ramp that turns needs a 60 × 60 in landing at the turn.</p>
+      <p class="formula">Runs = rise ÷ 30 in, rounded up · Run length = rise per run × 12 · Unfolded = runs × run length + landings</p>
+      <h2>Example: a 4 ft rise</h2>
+      <p>48 in ÷ 30 in rounds up to <strong>{r['runs']} runs</strong> of {fi(r['run_rise'])} rise, each {fi(r['run_len'])} long, with {r['mid_landings']} landing between them. With the top and bottom landings that is {fi(r['total_len'])} of ramp unfolded, which is why most tall ramps switch back.</p>
+      <h2>The other rules</h2>
+      <p>Clear width is at least 36 in between handrails (2010 ADA Standards 405.5). A ramp that rises more than 6 in needs handrails on both sides, 34 to 38 in high, extending 12 in past each end (405.8, 505). Cross slope is 1:48 at most, and the edges need protection. On existing sites with no room, 1:10 is allowed for a total rise of 6 in or less and 1:8 for 3 in or less. Some states ask for more, so the local code decides.</p>"""
+    faq = [
+        ("How long does a wheelchair ramp need to be?",
+         "1 ft of ramp for every inch of rise at 1:12, plus 5 ft landings. A 24 in rise is a 24 ft ramp with a landing at each end."),
+        ("How often does an ADA ramp need a landing?",
+         "Every 30 in of rise, and at the top, bottom and every turn. Landings are 60 in long and as wide as the ramp."),
+        ("When does a ramp need handrails?",
+         "When it rises more than 6 in: on both sides, 34 to 38 in high, with 12 in extensions."),
+        ("Is 1:10 allowed for an ADA ramp?",
+         "Only on existing sites where space is limited, and only for a total rise of 6 in or less. New ramps are 1:12 or gentler."),
+    ]
+    return dict(
+        slug="ada-ramp",
+        title="ADA Ramp Calculator: Length, Landings and Handrails",
+        desc="How long an ADA ramp needs to be, where the landings go and when it needs handrails: worked examples to the 2010 ADA Standards and IBC 1012. Run your own in QuantiSheet.",
+        h1="ADA Ramp Calculator: Length, Landings and Handrails",
+        lede="Pick an example to see a rise go in and the runs, landings and handrails come out. To run your own ramp, use the Ramps card in QuantiSheet.",
+        cta="Run your own ramp in QuantiSheet, or measure the rise right on the plans.",
+        examples=examples, body=body, faq=faq)
+
+
 # ---- PDF scale checker
 def scale_check(stated, known_ft, measured_in):
     """Scales are paper inches per real foot: 1/4" = 1'-0" is 0.25."""
@@ -814,7 +952,8 @@ def main(site, out):
             f.write(text)
 
     for p in (concrete_page(), drywall_page(), conduit_page(), margin_page(), scale_page(),
-              feet_inches_page(), stairs_page(), fence_page(), deck_page()):
+              feet_inches_page(), stairs_page(), fence_page(), deck_page(),
+              retaining_page(), ramp_page()):
         write(f"tools/{p['slug']}/index.html", build_tool(t, p))
     write("tools/index.html", build_hub(t))
     shutil.copyfile(os.path.join(HERE, "tools.css"), os.path.join(out, "tools", "tools.css"))

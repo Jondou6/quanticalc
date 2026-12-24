@@ -83,6 +83,8 @@ def test_no_calculator_files_are_shipped(out):
     ("feet-inches", ["17' 3-7/8\"", "8' 1-1/4\"", "128.13 sq ft", "133.33 cu ft", "4.94 cu yd", "15"]),
     ("fence", ["21", "posts, 10 ft long", "57 (3 per section)", "335 with 5% waste", "41 bags of 80 lb"]),
     ("deck", ["29", "13 at 12'", "676", "15%"]),
+    ("retaining-wall", ["320", "8 courses × 38", "2 layers, 4' long", "53", "permit and an engineered design"]),
+    ("ada-ramp", ["2 × 24'", "1 landing between", "63'", "Not needed (6 in or less)", "only for a total rise up to 6"]),
     ("stairs", ["14", "of 7-5/8\"", "10' 10\"", "of 7-1/4\"", "21", "Risers are over 7.75"]),
 ])
 def test_answers(out, slug, answers):

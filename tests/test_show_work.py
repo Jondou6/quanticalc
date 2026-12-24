@@ -31,5 +31,37 @@ def test_work_under_the_answers(qapp):
 
 def test_tabs_without_work_show_nothing(qapp):
     from quanticalc.ui import calculators_ui as cu
-    t = cu.EarthworkTab()
+    t = cu.HaulTab()
     assert t.work_lines() == [] and t.work_html() == ""
+
+
+def test_every_estimating_calculator_shows_work(qapp):
+    from quanticalc.ui.calculators_ui import CalculatorDialog
+    d = CalculatorDialog(None, None)
+    want = {"Concrete", "Brick && Block", "Roofing", "Earthwork",
+            "Aggregate / Asphalt", "Drywall", "Paint", "Tiles && Flooring",
+            "Framing && Lumber", "Right Triangle", "Rafter", "Circles && Arcs",
+            "Fence", "Deck", "Pavers", "Siding", "Spacing",
+            "Lumber && Cut List", "Stairs", "Ramp (ADA)", "Egress",
+            "Retaining Wall"}
+    seen = set()
+    for i in range(d.tabs.count()):
+        d.tabs.setCurrentIndex(i)
+        t = d._tab()
+        name = d.tabs.tabText(i)
+        lines = t.work_lines() if hasattr(t, "work_lines") else []
+        if name in want:
+            assert lines, name
+            assert "How it's worked out" in t.out.text(), name
+            for text, _ref in lines:
+                assert "{" not in text and "nan" not in text.lower(), (name, text)
+            seen.add(name)
+    assert seen == want
+
+
+def test_numbers_read_right(qapp):
+    from quanticalc.ui import calculators_ui as cu
+    from quanticalc.ui.work import _n
+    assert (_n(1480, 0), _n(2.30), _n(0.5), _n(1234.5, 1)) == ("1,480", "2.3", "0.5", "1,234.5")
+    t = cu.DrywallTab()
+    assert ("Tape: 4,000 ÷ 1,000 × 370 LF = 1,480 LF", "") in t.work()
