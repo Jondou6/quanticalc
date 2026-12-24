@@ -1023,3 +1023,225 @@ class EgressTab(_GeoTab):
                      "exit is lost (IBC 1005.5). A design professional and "
                      "the building official confirm egress.")
         return out + "<small style='color:gray'>" + " ".join(notes) + "</small>"
+
+
+class RetainingTab(_GeoTab):
+    """Retaining walls (Dec 24): segmental block, CMU or poured concrete,
+    with the base, drainage, geogrid or footing and steel, and the code
+    lines for when it needs a permit, an engineer or a guard."""
+    TITLE = "Retaining Wall"
+    COMMON = ("type", "length", "exposed", "surcharge", "terraced", "waste")
+    BY_TYPE = {
+        "srw": ("block", "buried", "cap"),
+        "cmu": ("unit", "below", "fw", "ft", "vbar", "vsp", "hbar", "hsp",
+                "grout"),
+        "concrete": ("stem", "below", "fw", "ft", "vbar", "vsp", "hbar",
+                     "hsp", "key"),
+    }
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        from ..engine import retaining as rw
+        self._rw = rw
+        self.type = _combo([(n, k) for k, n in rw.WALL_TYPES.items()])
+        self.block = _combo([(v[0], k) for k, v in rw.SRW.items()])
+        self.block.setCurrentIndex(1)
+        self.unit = _combo([(u, u) for u in ("8x8x16 CMU", "10x8x16 CMU",
+                                             "12x8x16 CMU", "6x8x16 CMU")])
+        bars = [(f"#{b}", b) for b in (4, 5, 6, 7, 8)]
+        self.vbar, self.hbar = _combo(bars), _combo(bars)
+        self.vbar.setCurrentIndex(1)
+        self.grout = _combo([("Every cell (solid)", "solid"),
+                             ("Cells at 16\"", 16), ("Cells at 24\"", 24),
+                             ("Cells at 32\"", 32), ("Cells at 48\"", 48)])
+        yes_no = [("No", False), ("Yes", True)]
+        self.cap = _combo([("Yes", True), ("No", False)])
+        self.key = _combo(yes_no)
+        self.surcharge = _combo(yes_no)
+        self.terraced = _combo(yes_no)
+        self.waste = _spin(5, " %", 50, 1)
+        self._rows_in((
+            ("type", "Wall", self.type),
+            self._len("length", "len", "Wall length", "50"),
+            self._len("exposed", "small", "Height above grade", "36"),
+            ("block", "Block", self.block),
+            self._len("buried", "small", "Buried (0 = a course or 1\"/ft + 6\")", "0"),
+            ("cap", "Caps", self.cap),
+            ("unit", "Block", self.unit),
+            self._len("stem", "small", "Stem thickness", "8"),
+            self._len("below", "small", "Wall below grade (to the footing)", "12"),
+            self._len("fw", "small", "Footing width (0 = rule of thumb)", "0"),
+            self._len("ft", "small", "Footing thickness (0 = rule of thumb)", "0"),
+            ("vbar", "Vertical bars", self.vbar),
+            self._len("vsp", "small", "Vertical spacing", "16"),
+            ("hbar", "Horizontal bars", self.hbar),
+            self._len("hsp", "small", "Horizontal spacing", "16"),
+            ("grout", "Grout", self.grout),
+            ("key", "Shear key", self.key),
+            ("surcharge", "Holds a surcharge (slope, driveway, building)",
+             self.surcharge),
+            ("terraced", "Another wall above or below", self.terraced),
+            ("waste", "Waste", self.waste)))
+        self.svg = None
+        try:
+            from PySide6.QtSvgWidgets import QSvgWidget
+            self.svg = QSvgWidget()
+            self.svg.setMinimumHeight(180)
+            self.v.insertWidget(1, self.svg)
+        except (ImportError, TypeError, AttributeError):
+            self.svg = None
+        self.type.currentIndexChanged.connect(self._refresh)
+        self._refresh()
+
+    def _refresh(self, *_):
+        t = self.type.currentData()
+        self._show(list(self.COMMON[:3]) + list(self.BY_TYPE[t])
+                   + list(self.COMMON[3:]))
+        self.update()
+
+    def result(self):
+        rw, t = self._rw, self.type.currentData()
+        common = dict(length_ft=self.inches("length") / 12,
+                      exposed_in=self.inches("exposed"),
+                      waste_pct=self.waste.value(),
+                      surcharge=self.surcharge.currentData(),
+                      terraced=self.terraced.currentData())
+        if t == "srw":
+            return rw.srw(block=self.block.currentData(),
+                          buried_in=self.inches("buried") or None,
+                          cap=self.cap.currentData(), **common)
+        steel = dict(below_in=self.inches("below"),
+                     footing_w=self.inches("fw") or None,
+                     footing_t=self.inches("ft") or None,
+                     vert_bar=self.vbar.currentData(),
+                     vert_sp=self.inches("vsp"),
+                     horiz_bar=self.hbar.currentData(),
+                     horiz_sp=self.inches("hsp"))
+        if t == "cmu":
+            return rw.cmu(unit=self.unit.currentData(),
+                          grout=self.grout.currentData(), **steel, **common)
+        return rw.concrete(stem_t=self.inches("stem"),
+                           key=self.key.currentData(), **steel, **common)
+
+    def diagram(self, colors=None):
+        try:
+            return self._rw.section(self.result(), self.D, colors)
+        except (ValueError, ZeroDivisionError):
+            return ""
+
+    def update(self, *_):
+        r = super().update()
+        svg = getattr(self, "svg", None)
+        if svg is not None:
+            try:
+                ink = svg.palette().windowText().color().name()
+            except AttributeError:
+                ink = "#888888"
+            d = self.diagram({"text": ink})
+            if d:
+                svg.load(d.encode())
+        return r
+
+    def _cy(self, c):
+        if self.mode == cu.METRIC:
+            return f"{c['cy_with_waste'] * 0.764555:,.2f} m³"
+        return f"{c['cy_with_waste']:,.2f} CY"
+
+    def _wt(self, tons):
+        return (f"{tons * 0.907185:,.1f} t" if self.mode == cu.METRIC
+                else f"{tons:,.1f} tons")
+
+    def _lf(self, inches):
+        return self.L(inches / 12)
+
+    def _rows(self, r):
+        D = self.D
+        if r["type"] == "srw":
+            rows = [("", f"{r['blocks_with_waste']:,}",
+                     f"{r['block_name']} ({r['courses']} courses × "
+                     f"{r['per_course']}, {self.waste.value():g}% waste)")]
+            if r["caps"]:
+                rows.append(("", f"{r['caps_with_waste']:,}", "cap units"))
+            rows += [("", self._cy(r["base"]), f"crushed stone base "
+                      f"({self._wt(r['base_tons'])}), {D(r['base_width'])} wide "
+                      f"× {D(self._rw.BASE_DEPTH_IN)} deep, compacted"),
+                     ("", self._cy(r["drain"]), "clean drainage stone behind "
+                      f"the wall ({self._wt(r['drain_tons'])}), "
+                      f"{D(self._rw.DRAIN_ZONE_IN)} wide"),
+                     ("", self.L(r["pipe_lf"]), "4\" perforated drain pipe"),
+                     ("", D(r["buried"]), f"buried; {D(r['total'])} of block "
+                      "in all"),
+                     ("", self._cy(r["excavation"]), "trench to dig (about)")]
+            if r["grid_layers"]:
+                rows.append(("", f"{r['grid_layers']} layers",
+                             f"geogrid, {D(r['grid_len'])} long "
+                             f"({self.A(r['grid_sf'])}, about "
+                             f"{r['grid_rolls']} roll(s)): the maker's chart "
+                             "or an engineer sets the real layout"))
+            return rows
+        st = r["steel"]
+        rows = []
+        if r["type"] == "cmu":
+            m = r["masonry"]
+            rows += [("", f"{m['units_with_waste']:,}",
+                      f"{r['unit']} block ({self.A(m['net_sf'])} of wall)"),
+                     ("", f"{m['mortar_bags']:,}", "bags of masonry cement, "
+                      f"{m['sand_tons']:g} tons of sand"),
+                     ("", f"{m['grout']['order_cy']:g} CY" if self.mode !=
+                      cu.METRIC else self._cy(m["grout"]), "grout"),
+                     ("", self._cy(r["footing"]), "footing concrete")]
+        else:
+            rows += [("", self._cy(r["concrete"]), f"concrete in all, order "
+                      f"{r['concrete']['order_cy']:g} CY" if self.mode !=
+                      cu.METRIC else "concrete in all"),
+                     ("", self._cy(r["stem_concrete"]),
+                      f"stem, {D(r['stem_t'])} thick"),
+                     ("", self._cy(r["footing_concrete"]), "footing"
+                      + (" and shear key" if r["key"] else "")),
+                     ("", self.A(r["form_sf"]), "of forms (both faces)")]
+        n, ln, bar, sp = st["vert"]
+        hn, hl, hbar, hsp = st["horiz"]
+        rows += [("", f"{D(r['footing_w'])} × {D(r['footing_t'])}",
+                  "footing" + (" (rule-of-thumb start, about 0.6 × height "
+                               "wide: an engineer sizes it)"
+                               if r["proportions"] else "")),
+                 ("", f"{n} × #{bar}", f"verticals at {D(sp)}, {D(ln)} long "
+                  "with the hook into the footing"),
+                 ("", f"{hn} × #{hbar}", f"horizontals at {D(hsp)}, "
+                  f"{D(hl)} each with laps"),
+                 ("", f"{st['lb']:,.0f} lb" if self.mode != cu.METRIC else
+                  f"{st['lb'] * 0.453592:,.0f} kg",
+                  f"rebar in all with the footing bars ({self.L(st['lf'] )})"),
+                 ("", self._cy(r["drain"]), "clean drainage stone "
+                  f"({self._wt(r['drain_tons'])}) and "
+                  f"{self.L(r['pipe_lf'])} of 4\" perforated drain")]
+        return rows
+
+    def html(self, r):
+        head = (f"{r['type_name']}: {self.L(r['length'] / 12)} × "
+                f"{self.D(r['exposed'])} above grade")
+        out = self.mat(head, self._rows(r))
+        sign = {True: "<span style='color:#2f9e44'>✓</span>",
+                False: "<span style='color:#e03131'>✗</span>",
+                None: "<span style='color:gray'>•</span>"}
+        out += ("<br><b>Code check</b><table>" + "".join(
+            f"<tr><td style='padding-right:6px'>{sign[ok]}</td><td>{what}"
+            f"</td><td style='color:gray;padding-left:8px'>{ref}</td></tr>"
+            for ok, what, ref in r["checks"]) + "</table>")
+        return out + ("<small style='color:gray'>A materials take-off, not a "
+                      "design. Wall stability, footing and steel come from "
+                      "an engineer or the block maker's charts.</small>")
+
+    def text(self):
+        try:
+            r = self.result()
+        except ValueError as e:
+            return f"Retaining Wall - {e}"
+        lines = [f"Retaining Wall - {r['type_name']}, {self.L(r['length'] / 12)}"
+                 f" x {self.D(r['exposed'])} above grade"]
+        for _b, val, what in self._rows(r):
+            lines.append(f"{val}: {what}")
+        for ok, what, ref in r["checks"]:
+            lines.append(f"{ {True: 'OK', False: 'FAILS', None: 'Note'}[ok]}: "
+                         f"{what} ({ref})")
+        return "\n".join(lines)

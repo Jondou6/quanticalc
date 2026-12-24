@@ -2,4 +2,4 @@
 engine (quanticalc.engine, pure Python) and the calculator forms
 (quanticalc.ui, Qt on the desktop, headless through webqt on the web).
 Both QuantiSheet and the standalone QuantiCalc app run this package."""
-__version__ = "0.5.1"
+__version__ = "0.6.0"
