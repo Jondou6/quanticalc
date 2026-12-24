@@ -31,6 +31,32 @@
   // line breaks); anything else is dropped
   const OK = new Set(["B", "I", "BR", "SMALL", "SPAN", "TABLE", "TBODY", "TR",
     "TD", "TH", "SUP", "SUB", "U", "P", "DIV", "UL", "LI", "FONT"]);
+  // a calculator's own drawing (Stairs): only drawing elements and their
+  // geometry and paint attributes are kept
+  const SVG_OK = new Set(["svg", "g", "path", "line", "rect", "polyline", "polygon", "circle", "text"]);
+  const SVG_ATTR = /^(viewBox|width|height|x|y|x1|y1|x2|y2|cx|cy|r|d|points|fill|fill-opacity|stroke|stroke-width|stroke-dasharray|font-size|font-family|text-anchor|role|aria-label|xmlns)$/;
+  function drawSvg(svg) {
+    const box = $("drawing");
+    box.textContent = "";
+    box.hidden = !svg;
+    if (!svg) return;
+    for (const part of svg.split("</svg>").filter((p) => p.trim())) {
+      const doc = new DOMParser().parseFromString(part + "</svg>", "image/svg+xml");
+      const root = doc.documentElement;
+      if (!root || root.nodeName !== "svg") continue;
+      const walk = (n) => {
+        for (const c of [...n.children]) {
+          if (!SVG_OK.has(c.nodeName)) { c.remove(); continue; }
+          for (const a of [...c.attributes]) if (!SVG_ATTR.test(a.name) || /url|javascript/i.test(a.value)) c.removeAttribute(a.name);
+          walk(c);
+        }
+      };
+      for (const a of [...root.attributes]) if (!SVG_ATTR.test(a.name)) root.removeAttribute(a.name);
+      walk(root);
+      box.appendChild(document.importNode(root, true));
+    }
+  }
+
   function safeHtml(html) {
     const doc = new DOMParser().parseFromString("<div>" + (html || "") + "</div>", "text/html");
     const walk = (n) => {
@@ -197,6 +223,7 @@
       chips.appendChild(b);
     }
     $("result").innerHTML = safeHtml(st.result);
+    drawSvg(st.svg);
     drawRows($("rows"), st.rows);
     document.title = st.tabs[st.tab] + " - QuantiCalc";
   }
@@ -208,6 +235,7 @@
     h.className = "ttl"; h.textContent = st.title;
     $("chips").appendChild(h);
     $("result").innerHTML = safeHtml(st.result);
+    drawSvg(st.svg);
     drawRows($("rows"), st.rows);
     document.title = st.title + " - QuantiCalc";
   }
@@ -524,6 +552,7 @@
     call("units", { u: b.dataset.u }).then(draw);
   }));
   $("copy").addEventListener("click", () => copyText($("copy"), state && state.text));
+  $("print").addEventListener("click", () => window.print());
 
   const VERSION = document.querySelector('script[src^="app.js"]').src.split("v=")[1] || "";
 
@@ -558,6 +587,13 @@
     $("about").showModal();
   }
   $("aboutBtn").addEventListener("click", about);
+  // the disclaimer (engine/disclaimer.py): shown once before first use,
+  // again whenever its wording changes, and from every answer's link
+  const TERMS = "2026-12-24";
+  document.querySelectorAll(".termsLink").forEach((b) => b.addEventListener("click", () => $("terms").showModal()));
+  $("termsOk").addEventListener("click", () => { try { localStorage.setItem("qcTerms", TERMS); } catch (e) { /* private mode */ } });
+  try { if (localStorage.getItem("qcTerms") !== TERMS) $("terms").showModal(); }
+  catch (e) { $("terms").showModal(); }
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("sw.js").catch(() => null);
   }

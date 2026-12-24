@@ -2120,6 +2120,10 @@ class CalculatorDialog(QDialog):
         self.pavers = gu.PaversTab(doc, self.units)
         self.parking = gu.ParkingTab(doc, self.units)
         self.siding = gu.SidingTab(doc, self.units)
+        self.spacing = gu.SpacingTab(doc, self.units)
+        self.lumber = gu.LumberTab(doc, self.units)
+        self.ramp = gu.RampTab(doc, self.units)
+        self.egress = gu.EgressTab(doc, self.units)
         for w, name in ((self.rebar, "Rebar"), (self.beam, "Beam / Header"),
                         (self.column, "Column / Post"),
                         (self.footing, "Footing Size"),
@@ -2145,7 +2149,11 @@ class CalculatorDialog(QDialog):
                         (self.deck, "Deck"),
                         (self.pavers, "Pavers"),
                         (self.parking, "Parking Lot"),
-                        (self.siding, "Siding")):
+                        (self.siding, "Siding"),
+                        (self.spacing, "Spacing"),
+                        (self.lumber, "Lumber && Cut List"),
+                        (self.ramp, "Ramp (ADA)"),
+                        (self.egress, "Egress")):
             # the longer forms scroll rather than stretch the window
             area = QScrollArea()
             area.setWidgetResizable(True)
@@ -2210,6 +2218,14 @@ class CalculatorDialog(QDialog):
         self.tabs.currentChanged.connect(lambda _i: self._tab_changed())
         self.bb = bb
         bb.rejected.connect(self.reject)
+        # Dec 24: the disclaimer under every answer (engine/disclaimer.py)
+        from ..engine import disclaimer
+        self.disclaimer = QLabel(
+            f"<small style='color:gray'>{disclaimer.SHORT} "
+            "<a href='#terms'>Disclaimer</a></small>")
+        self.disclaimer.setWordWrap(True)
+        self.disclaimer.linkActivated.connect(lambda _l: self.show_terms())
+        v.addWidget(self.disclaimer)
         v.addWidget(bb)
         self.restyle()
         if not _headless():
@@ -2444,6 +2460,15 @@ class CalculatorDialog(QDialog):
         tab.out.setText(tab.out.text() + f"<br><i>Added {len(ids)} line(s) "
                         "to the estimate - price them there.</i>")
         return ids
+
+    def show_terms(self):
+        """The full disclaimer (engine/disclaimer.py)."""
+        from ..engine import disclaimer
+        if _headless():
+            return disclaimer.full_text()
+        from PySide6.QtWidgets import QMessageBox
+        QMessageBox.information(self, "Disclaimer", disclaimer.full_text())
+        return disclaimer.full_text()
 
     def _tab_title(self):
         return self.tabs.tabText(self.tabs.currentIndex()).replace("&&", "&")

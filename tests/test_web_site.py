@@ -18,7 +18,7 @@ def test_site_has_examples_and_no_calculator(tmp_path):
     assert not re.search(r"<(input|select|textarea|form|button)\b|pyodide|quanticalc\.zip", page, re.I)
     assert "/releases/" not in page        # the apps need a sign-up
     keys = re.findall(r'<a class="card" href="#(\w+)">', page)
-    assert len(keys) == 22 and {"calc", "concrete", "more"} <= set(keys)
+    assert len(keys) == 26 and {"calc", "concrete", "more"} <= set(keys)
     for key in keys:
         part = page.split(f'<section class="one" id="{key}">')[1].split("</section>")[0]
         assert 'href="https://quantisheet.com/#platforms"' in part

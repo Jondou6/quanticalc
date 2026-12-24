@@ -14,7 +14,7 @@ def test_home_is_ready_made():
     assert "</" not in text
     home = json.loads(text)
     keys = [c["key"] for c in home["cards"]]
-    assert len(keys) == 22 and keys[0] == "calc" and "stairs" in keys
+    assert len(keys) == 26 and keys[0] == "calc" and "stairs" in keys
     assert "Stairs" in home["tabs"] and all("svg" in c for c in home["cards"])
     page = (ROOT / "apps" / "web" / "index.html").read_text(encoding="utf-8")
     assert '<script id="qchome" type="application/json">__HOME__</script>' in page

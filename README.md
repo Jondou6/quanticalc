@@ -1,6 +1,6 @@
 # QuantiCalc
 
-QuantiSheet's construction calculators as an app of their own: a Calculator card (Basic, Scientific and a Feet-Inch keypad for tape-measure lengths), Concrete, Brick & Block, Steel & Rebar, Plaster & Stucco, Tiles & Flooring, Paint, Drywall, Roofing, Earthwork & Haul, Aggregate / Asphalt, Framing & Lumber, Structural, MEP, Stairs, Triangles & Rafters, Circles & Arcs, Fence & Deck, Pavers & Parking, Siding & Trim, Unit Converter and Date & Time. The home screen has a search box with the recently used cards first, every calculator works in Imperial or Metric, and My List keeps answers to copy or share together.
+QuantiSheet's construction calculators as an app of their own: a Calculator card (Basic, Scientific and a Feet-Inch keypad for tape-measure lengths), Concrete, Brick & Block, Steel & Rebar, Plaster & Stucco, Tiles & Flooring, Paint, Drywall, Roofing, Earthwork & Haul, Aggregate / Asphalt, Framing & Lumber, Structural, MEP, Stairs, Triangles & Rafters, Circles & Arcs, Fence & Deck, Pavers & Parking, Siding & Trim, Spacing & Balusters, Lumber & Cut List, Ramps (ADA 405 / IBC 1012), Egress (IBC Chapter 10 occupant load, exits and widths), Unit Converter and Date & Time. The home screen has a search box with the recently used cards first, every calculator works in Imperial or Metric, and My List keeps answers to copy or share together.
 
 **One engine, two apps.** This package is the only copy of the calculators. [QuantiSheet](https://quantisheet.com) installs it and re-exports it under its old module names (`app/calculators.py` and the rest), so a new calculator, formula change or bug fix made here reaches QuantiSheet and QuantiCalc together.
 
@@ -20,7 +20,9 @@ quanticalc/
             datecalc, dmoney, keypad (Basic and Scientific), ftin
             (Feet-Inch), geocalc (stairs, triangles, rafters, circles),
             outdoor (fence, deck), paving (pavers, parking lots),
-            exterior (siding and trim),
+            exterior (siding and trim), stairs (IRC and IBC stair
+            layout and drawing), layout (spacing, board feet, cut lists),
+            disclaimer (the one wording shown everywhere),
             joblist (My List)
   ui/       the forms: card home and every calculator tab (Qt)
             host.py     what the host app plugs in (theme, takeoff,

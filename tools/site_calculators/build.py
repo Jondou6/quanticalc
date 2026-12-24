@@ -38,7 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 
 from quanticalc.engine import calculators as calc  # noqa: E402
-from quanticalc.engine import ftin, geocalc, mepcalc, outdoor, sitecalc, tradecalc  # noqa: E402
+from quanticalc.engine import disclaimer, ftin, geocalc, mepcalc, outdoor, sitecalc, tradecalc  # noqa: E402
 
 TODAY = "2026-12-23"
 BASE = "https://quantisheet.com"
@@ -750,6 +750,7 @@ def build_tool(t, p):
       <h1>{e(p['h1'])}</h1>
       <p class="lede">{e(p['lede'])}</p>
       {examples_html(p['examples'])}
+      <p class="calc-note">Worked examples only. {e(disclaimer.SHORT)}</p>
       {cta(p['cta'])}
     </div>
   </section>

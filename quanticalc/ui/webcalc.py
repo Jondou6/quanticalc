@@ -50,11 +50,20 @@ def state():
             "tabs": [dlg.tabs.tabText(i).replace("&&", "&")
                      for i in range(dlg.tabs.count())],
             "rows": keep, "result": out.text() if out is not None else "",
+            # Dec 24: a drawing for tabs that make one (Stairs)
+            "svg": _svg(tab),
             "can_add": hasattr(tab, "estimate_rows"),
             # Dec 18: the card home, the card's quick switches, the units
             "page": getattr(dlg, "page", "calc"), "cards": dlg.cards,
             "chips": card["tabs"] if card and len(card["tabs"]) > 1 else [],
             "units": dlg.units}
+
+
+def _svg(tab):
+    try:
+        return tab.diagram() if hasattr(tab, "diagram") else ""
+    except (ValueError, AttributeError, KeyError, ZeroDivisionError):
+        return ""
 
 
 def open(tab=None, units=None, doc=None):  # noqa: A001 - the page's word

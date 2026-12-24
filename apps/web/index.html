@@ -68,6 +68,7 @@
     <div id="ksci" class="kgrid sci" hidden></div>
     <div id="kbasic" class="kgrid basic"></div>
     <div id="kftin" class="kgrid ftin" hidden></div>
+    <p class="disclaimer">Estimates only: check every result before you build, order or bid. QuantiCalc can be wrong, and you use it at your own risk. <button type="button" class="link termsLink">Disclaimer</button></p>
     <div class="actions kact">
       <button id="kadd" type="button" class="alt">Add to list</button>
       <button id="kshare" type="button" class="alt" hidden>Share</button>
@@ -78,8 +79,11 @@
   <section id="calc" hidden>
     <div id="chips" class="chips"></div>
     <div id="result" class="result" aria-live="polite"></div>
+    <div id="drawing" class="drawing" hidden></div>
+    <p class="disclaimer">Estimates only: check every result before you build, order or bid. QuantiCalc can be wrong, and you use it at your own risk. <button type="button" class="link termsLink">Disclaimer</button></p>
     <div id="rows" class="rows"></div>
     <div class="actions">
+      <button id="print" type="button" class="alt">Print / PDF</button>
       <button id="addlist" type="button" class="alt">Add to list</button>
       <button id="share" type="button" class="alt" hidden>Share</button>
       <button id="copy" type="button" class="go">Copy Results</button>
@@ -93,11 +97,17 @@
   <a href="https://github.com/Jondou6/quanticalc">source (AGPL-3.0)</a> · Allstate Services LLC ·
   <button id="aboutBtn" type="button" class="link">About &amp; Legal</button>
 </footer>
+<dialog id="terms" aria-labelledby="termsTitle">
+  <h2 id="termsTitle">Before you start</h2>
+  <div><p>QuantiCalc gives estimates to help with planning. It is not engineering, architectural, legal or code-compliance advice, and it does not replace a licensed professional, the building official, the manufacturer&#x27;s instructions, or your project&#x27;s plans and specifications.</p><p>Results can be wrong or incomplete. They depend on what you type, on simplified methods and typical values, and on software that can have errors. Code checks use the model codes (such as the 2021 and 2024 IRC and IBC); your local code and its amendments may differ and always decide.</p><p>Check every quantity, dimension and code requirement before you build, order materials, bid, or rely on a result. Structural, electrical, fire and life-safety questions must be confirmed by a qualified, licensed professional.</p><p>QuantiCalc is provided &quot;as is&quot;, without warranties of any kind. To the fullest extent the law allows, Allstate Services LLC is not liable for any loss or damage from using QuantiCalc or relying on its results. By using QuantiCalc you accept these terms.</p></div>
+  <form method="dialog"><button id="termsOk" class="go" type="submit">I understand</button></form>
+</dialog>
 <dialog id="about" aria-labelledby="aboutTitle">
   <h2 id="aboutTitle">About QuantiCalc</h2>
   <p id="aboutVer"></p>
   <p id="aboutLicense"></p>
-  <p>QuantiCalc is a calculation aid only; users are responsible for verifying all quantities, units, and bids.</p>
+  <h3>Disclaimer</h3>
+  <div id="aboutTerms"><p>QuantiCalc gives estimates to help with planning. It is not engineering, architectural, legal or code-compliance advice, and it does not replace a licensed professional, the building official, the manufacturer&#x27;s instructions, or your project&#x27;s plans and specifications.</p><p>Results can be wrong or incomplete. They depend on what you type, on simplified methods and typical values, and on software that can have errors. Code checks use the model codes (such as the 2021 and 2024 IRC and IBC); your local code and its amendments may differ and always decide.</p><p>Check every quantity, dimension and code requirement before you build, order materials, bid, or rely on a result. Structural, electrical, fire and life-safety questions must be confirmed by a qualified, licensed professional.</p><p>QuantiCalc is provided &quot;as is&quot;, without warranties of any kind. To the fullest extent the law allows, Allstate Services LLC is not liable for any loss or damage from using QuantiCalc or relying on its results. By using QuantiCalc you accept these terms.</p></div>
   <h3>Third-party notices</h3>
   <ul id="aboutThird"></ul>
   <p>"QuantiCalc", "QuantiSheet", and their logos are trademarks of Allstate Services LLC. © 2026 Allstate Services LLC.</p>
