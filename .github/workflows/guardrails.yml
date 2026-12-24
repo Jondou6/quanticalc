@@ -1,0 +1,26 @@
+name: guardrails
+
+# Standing rules (tools/guardrails.py): no customer names, no secrets, no
+# working calculator on the public example pages, consistent version and
+# icons. Python's standard library only, so it stays quick.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Check the standing rules
+        env:
+          BLOCKED_NAMES: ${{ secrets.BLOCKED_NAMES }}
+        run: python3 -I tools/guardrails.py
