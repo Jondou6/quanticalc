@@ -849,6 +849,45 @@ class LumberTab(_GeoTab):
         return out + f"<br><b>Cutting plan</b><table>{plan}</table>"
 
 
+def _stairs_work(self):
+    import math
+    p = self.plan()
+    D = self.D
+    r = p["rules"]
+    try:
+        most = self.inches("riser") or r["riser_max"]
+    except (ValueError, KeyError):
+        most = r["riser_max"]
+    most = min(most, r["riser_max"])
+    steps = [
+        (f"Risers: {D(p['rise'])} floor to floor ÷ {D(most)} "
+         f"largest riser = {p['rise'] / most:.2f}, rounded up = "
+         f"{p['risers']}", f"{p['short']} {r['sec'].get('riser', '')}".strip()),
+        (f"Each riser: {D(p['rise'])} ÷ {p['risers']} = {p['riser']:.3f}\" "
+         f"({D(p['riser'])})", ""),
+        (f"Treads: one fewer than risers in each flight = {p['treads']}", ""),
+        (f"Run: {p['treads']} × {D(p['tread'])} = {D(p['run'])}", ""),
+        (f"Angle: atan({p['riser']:.3f} ÷ {p['tread']:g}) = "
+         f"{p['angle']:.1f}°", ""),
+        (f"Stringer: √(rise² + run²) of each flight; longest "
+         f"{D(max(f['line'] for f in p['flights']))}, plus the board depth "
+         f"for the cuts → {p['stringer_stock']}' stock", ""),
+        (f"Throat: {D(p['board_depth'])} board − {D(p['notch'])} notch "
+         f"(riser × tread ÷ their diagonal) = {D(p['throat'])}", ""),
+        (f"Opening: where the nosing line comes within {D(p['headroom'])} "
+         f"headroom of the floor above ({D(p['floor_thick'])} thick) = "
+         f"{D(p['opening_needed'])}", ""),
+        (f"Comfort: 2 × riser + tread = {p['comfort']:.2f}\" (about 24\" "
+         "to 25\" feels right)", "Rule of thumb")]
+    if p["landing_list"]:
+        steps.append((f"Landings: {len(p['landing_list'])}, each at least "
+                      f"{D(p['landing_list'][0]['depth'])} deep", ""))
+    return steps
+
+
+StairsTab.work = _stairs_work
+
+
 class RampTab(_GeoTab):
     """An accessible ramp to the 2010 ADA Standards and IBC 1012: runs,
     landings, footprint, handrails and a code check, with a drawing."""
@@ -1245,3 +1284,119 @@ class RetainingTab(_GeoTab):
             lines.append(f"{ {True: 'OK', False: 'FAILS', None: 'Note'}[ok]}: "
                          f"{what} ({ref})")
         return "\n".join(lines)
+
+
+
+def _ramp_work(self):
+    r = self.result()
+    D = self.D
+    ac = self._ac
+    steps = [
+        (f"Runs: {D(r['rise'])} rise ÷ 30\" most per run = "
+         f"{r['rise'] / ac.RAMP_RISE_MAX:.2f}, rounded up = {r['runs']}",
+         "ADA 405.6"),
+        (f"Each run rises {D(r['rise'])} ÷ {r['runs']} = {D(r['run_rise'])}", ""),
+        (f"Each run is {D(r['run_rise'])} × {r['ratio']:g} (slope {r['slope']})"
+         f" = {D(r['run_len'])} long", "ADA 405.2"),
+        (f"Landings between runs: {r['runs']} − 1 = {r['mid_landings']}, "
+         f"each {D(r['mid_len'])}", "ADA 405.7"),
+        (f"Unfolded: {r['runs']} × {D(r['run_len'])} + {r['mid_landings']} × "
+         f"{D(r['mid_len'])} + 2 × 60\" top and bottom landings = "
+         f"{D(r['total_len'])}", "")]
+    if r["handrails"]:
+        steps.append((f"Handrail: 2 sides × (each run's sloped length + 12\" "
+                      f"at each end) = {D(r['rail_lf'])}", "ADA 505.10"))
+    return steps
+
+
+RampTab.work = _ramp_work
+
+
+def _egress_work(self):
+    r = self.result()
+    D = self.D
+    steps = [(f"{s['name']}: {s['area']:,.0f} SF ÷ {s['factor']} {s['kind']} = "
+              f"{s['area'] / s['factor']:.1f}, rounded up = {s['load']} people",
+              "IBC Table 1004.5") for s in r["spaces"]]
+    steps += [
+        (f"Occupant load: {' + '.join(str(s['load']) for s in r['spaces'])} = "
+         f"{r['load']}", "IBC 1004.1.2"),
+        (f"Stairs: {r['load']} × {r['stair_factor']}\" = "
+         f"{r['stair_width']:.1f}\", at least {D(r['min_stair'])}", "IBC 1005.3.1"),
+        (f"Doors and corridors: {r['load']} × {r['other_factor']}\" = "
+         f"{r['other_width']:.1f}\"", "IBC 1005.3.2"),
+        (f"Exits: {r['load']} people → {r['exits']}", "IBC 1006.3.3")]
+    if r["diagonal"]:
+        steps.append((f"Separation: {r['diagonal']:.0f}' diagonal ÷ "
+                      f"{3 if r['sprinklered'] else 2} = {r['separation']:.0f}'",
+                      "IBC 1007.1.1"))
+    steps.append((f"Travel distance: the least of group "
+                  f"{', '.join(r['groups'])} "
+                  f"{'with' if r['sprinklered'] else 'without'} sprinklers = "
+                  f"{r['travel']}'", "IBC Table 1017.2"))
+    return steps
+
+
+EgressTab.work = _egress_work
+
+
+def _retaining_work(self):
+    r = self.result()
+    D = self.D
+    rw = self._rw
+    L = r["length"]
+    if r["type"] == "srw":
+        name, bl, bh, bd, _g = rw.SRW.get(self.block.currentData(),
+                                         rw.SRW["standard"])
+        steps = [
+            (f"Block height in all: {D(r['exposed'])} above grade + "
+             f"{D(r['buried'])} buried = {D(r['total'])}", ""),
+            (f"Courses: {D(r['total'])} ÷ {D(bh)} block = "
+             f"{r['total'] / bh:.2f}, rounded up = {r['courses']}", ""),
+            (f"Per course: {D(L)} ÷ {D(bl)} = {L / bl:.2f}, rounded up = "
+             f"{r['per_course']}", ""),
+            (f"Blocks: {r['courses']} × {r['per_course']} = {r['blocks']}, + "
+             f"{self.waste.value():g}% waste = {r['blocks_with_waste']}", ""),
+            (f"Base: {D(L)} × {D(r['base_width'])} × "
+             f"{D(rw.BASE_DEPTH_IN)} = {r['base']['cf']:.1f} cu ft = "
+             f"{r['base']['cy']:.2f} CY (× {rw.STONE_TONS_PER_CY} tons/CY)", ""),
+            (f"Drain stone: {D(L)} × {D(rw.DRAIN_ZONE_IN)} × {D(r['total'])} = "
+             f"{r['drain']['cy']:.2f} CY", "")]
+        if r["grid_layers"]:
+            steps.append((f"Geogrid: a layer about every "
+                          f"{D(rw.GRID_EVERY_IN)} above the first course = "
+                          f"{r['grid_layers']}, each the larger of 0.6 × "
+                          f"{D(r['total'])} or 4' = {D(r['grid_len'])}", "Maker"))
+        return steps
+    st = r["steel"]
+    n, ln, bar, sp = st["vert"]
+    steps = [(f"Wall height: {D(r['exposed'])} above grade + {D(r['below'])} "
+              f"below = {D(r['stem'])}", "")]
+    if r["proportions"]:
+        h = r["stem"] + 12
+        steps.append((f"Footing (rule of thumb): 0.6 × {D(h)} (wall + a 12\" "
+                      f"footing) → {D(r['footing_w'])} wide (24\" least), "
+                      f"{D(h)} ÷ 10 → {D(r['footing_t'])} thick (10\" least)",
+                      "Rule of thumb"))
+    if r["type"] == "cmu":
+        m = r["masonry"]
+        steps += [(f"Wall area: {D(L)} × {D(r['stem'])} = "
+                   f"{m['net_sf']:.1f} SF × {m['per_sf']:.3f} block/SF = "
+                   f"{m['units']:.0f}, + waste = {m['units_with_waste']}", ""),
+                  (f"Grout: {m['net_sf']:.1f} SF × {m['grout']['cf_per_sf']:.2f}"
+                   f" cu ft/SF = {m['grout']['cf']:.1f} cu ft = "
+                   f"{m['grout']['cy']:.2f} CY", "")]
+    else:
+        steps.append((f"Stem: {D(L)} × {D(r['stem_t'])} × {D(r['stem'])} = "
+                      f"{r['stem_concrete']['cy']:.2f} CY", ""))
+    steps += [(f"Footing: {D(L)} × {D(r['footing_w'])} × {D(r['footing_t'])}"
+               + (" + key" if r.get("key") else "") + " = "
+               f"{(r.get('footing') or r.get('footing_concrete'))['cy']:.2f} CY", ""),
+              (f"Verticals: {D(L)} ÷ {D(sp)} + 1 = {n}, each wall height + "
+               f"12\" hook + half the footing = {D(ln)}", ""),
+              (f"Rebar weight: each size's length × its lb/ft = "
+               f"{st['lb']:,.0f} lb", "")]
+    return steps
+
+
+RetainingTab.work = _retaining_work

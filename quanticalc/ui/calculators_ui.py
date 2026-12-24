@@ -108,6 +108,11 @@ class _ResultLabel(QLabel):
         super().setText(t)
 
 
+def _esc(t):
+    import html
+    return html.escape(str(t), quote=False)
+
+
 class _Base(QWidget):
     def __init__(self, doc):
         super().__init__()
@@ -120,6 +125,30 @@ class _Base(QWidget):
         self.out.setWordWrap(True)
         self.v.addWidget(self.out)
         self.v.addStretch(1)
+
+    # Dec 24: "show your work" - each step of the answer with the numbers
+    # in it, so it can be checked by hand. Tabs that have it return
+    # [(step, section or "")]; the rest return [].
+    def work(self):
+        return []
+
+    def work_lines(self):
+        try:
+            return list(self.work())
+        except (ValueError, AttributeError, KeyError, ZeroDivisionError,
+                TypeError):
+            return []
+
+    def work_html(self):
+        lines = self.work_lines()
+        if not lines:
+            return ""
+        items = "".join(
+            f"<li>{_esc(t)}" + (f" <span style='color:gray'>({_esc(ref)})"
+                                "</span>" if ref else "") + "</li>"
+            for t, ref in lines)
+        return ("<br><b>How it's worked out</b><ol style='margin-top:2px'>"
+                + items + "</ol>")
 
     def _from_takeoff_row(self, types, apply):
         groups = takeoff_groups(self.doc, types)
@@ -213,8 +242,34 @@ class ConcreteTab(_Base):
             f"{self.waste.value():g}% waste ({_c2(r['cy']):,.2f} CY net, "
             f"{r['cf']:,.1f} cu ft)<br>Order: <b>{_c2(r['order_cy']):,.2f} CY</b>"
             f" - {r['trucks']} truck(s) at {calc.TRUCK_CY:g} CY"
-            + self._extra_html(r))
+            + self._extra_html(r) + self.work_html())
         return r
+
+    def work(self):
+        r = self.result()
+        v, sh, q, w = self.values(), self.shape.currentData(), \
+            self.qty.value(), self.waste.value()
+        f = {"slab": lambda: f"{v['length']:g} ft × {v['width']:g} ft × "
+                             f"{v['thick_in']:g} in ÷ 12",
+             "footing": lambda: f"{v['length']:g} ft × {v['width_in']:g} in "
+                                f"÷ 12 × {v['depth_in']:g} in ÷ 12",
+             "wall": lambda: f"{v['length']:g} ft × {v['height']:g} ft × "
+                             f"{v['thick_in']:g} in ÷ 12",
+             "column": lambda: f"π × ({v['dia_in']:g} in ÷ 24)² × "
+                               f"{v['height']:g} ft",
+             "pier": lambda: f"({v['side_in']:g} in ÷ 12)² × "
+                             f"{v['height']:g} ft",
+             "steps": lambda: f"{v['width']:g} ft wide × {v['run_in']:g} in "
+                              f"run × {v['rise_in']:g} in rise × n(n+1)/2 for "
+                              f"{v['count']:g} steps"}[sh]()
+        one = r["cf"] / q
+        return [(f"One piece: {f} = {one:,.2f} cu ft", ""),
+                (f"× {q} = {r['cf']:,.2f} cu ft ÷ 27 = {r['cy']:,.2f} CY", ""),
+                (f"+ {w:g}% waste = {r['cy_with_waste']:,.2f} CY", ""),
+                (f"Rounded up to the next 1/4 yard: order "
+                 f"{r['order_cy']:,.2f} CY", ""),
+                (f"{r['cy_with_waste']:,.2f} CY ÷ {calc.TRUCK_CY:g} CY a truck "
+                 f"= {r['trucks']} truck(s), rounded up", "")]
 
     def _extras(self, r):
         """The optional bagged-mix and site-mix numbers (Dec 18)."""
@@ -1332,7 +1387,7 @@ class _FormTab(_Base):
         except (ValueError, AttributeError, KeyError) as e:
             self.out.setText(str(e))
             return None
-        self.out.setText(self.html(r))
+        self.out.setText(self.html(r) + self.work_html())
         return r
 
 
