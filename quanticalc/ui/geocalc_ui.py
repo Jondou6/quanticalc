@@ -125,11 +125,11 @@ class StairsTab(_GeoTab):
     def result(self):
         return self.plan()
 
-    def diagram(self):
+    def diagram(self, colors=None):
         """The drawing as SVG, for the web page and Print."""
         from ..engine import stairs as st
         try:
-            return st.diagram(self.plan(), self.D)
+            return st.diagram(self.plan(), self.D, colors)
         except (ValueError, ZeroDivisionError, KeyError):
             return ""
 
@@ -137,7 +137,12 @@ class StairsTab(_GeoTab):
         r = super().update()
         svg = getattr(self, "svg", None)
         if svg is not None:
-            d = self.diagram()
+            # the desktop's SVG renderer has no currentColor: the theme's text
+            try:
+                ink = svg.palette().windowText().color().name()
+            except AttributeError:
+                ink = "#888888"
+            d = self.diagram({"text": ink})
             if d:
                 svg.load(d.split("</svg>")[0].encode() + b"</svg>")
         return r
