@@ -2214,6 +2214,14 @@ class CalculatorDialog(QDialog):
         self.tabs.currentChanged.connect(lambda _i: self._tab_changed())
         self.bb = bb
         bb.rejected.connect(self.reject)
+        # Dec 24: the disclaimer under every answer (engine/disclaimer.py)
+        from ..engine import disclaimer
+        self.disclaimer = QLabel(
+            f"<small style='color:gray'>{disclaimer.SHORT} "
+            "<a href='#terms'>Disclaimer</a></small>")
+        self.disclaimer.setWordWrap(True)
+        self.disclaimer.linkActivated.connect(lambda _l: self.show_terms())
+        v.addWidget(self.disclaimer)
         v.addWidget(bb)
         self.restyle()
         if not _headless():
@@ -2448,6 +2456,15 @@ class CalculatorDialog(QDialog):
         tab.out.setText(tab.out.text() + f"<br><i>Added {len(ids)} line(s) "
                         "to the estimate - price them there.</i>")
         return ids
+
+    def show_terms(self):
+        """The full disclaimer (engine/disclaimer.py)."""
+        from ..engine import disclaimer
+        if _headless():
+            return disclaimer.full_text()
+        from PySide6.QtWidgets import QMessageBox
+        QMessageBox.information(self, "Disclaimer", disclaimer.full_text())
+        return disclaimer.full_text()
 
     def _tab_title(self):
         return self.tabs.tabText(self.tabs.currentIndex()).replace("&&", "&")

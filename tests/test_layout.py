@@ -72,6 +72,8 @@ WEB = textwrap.dedent('''
     assert "13 members, gaps of 3-3/4" in st["result"], st["result"]
     st = w.tab(names.index("Lumber & Cut List"))
     assert "8 boards" in st["result"] and "Cutting plan" in st["result"], st["result"]
+    labels = [r.get("label", "") for r in st["rows"]]
+    assert any(l.startswith("Cuts") for l in labels), labels
     st = w.tab(names.index("Stairs"))
     assert st["svg"].startswith("<svg") and "Code check" in st["result"]
     print("ok")

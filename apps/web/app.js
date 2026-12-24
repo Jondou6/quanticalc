@@ -587,6 +587,13 @@
     $("about").showModal();
   }
   $("aboutBtn").addEventListener("click", about);
+  // the disclaimer (engine/disclaimer.py): shown once before first use,
+  // again whenever its wording changes, and from every answer's link
+  const TERMS = "2026-12-24";
+  document.querySelectorAll(".termsLink").forEach((b) => b.addEventListener("click", () => $("terms").showModal()));
+  $("termsOk").addEventListener("click", () => { try { localStorage.setItem("qcTerms", TERMS); } catch (e) { /* private mode */ } });
+  try { if (localStorage.getItem("qcTerms") !== TERMS) $("terms").showModal(); }
+  catch (e) { $("terms").showModal(); }
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("sw.js").catch(() => null);
   }

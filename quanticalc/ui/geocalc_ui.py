@@ -778,7 +778,7 @@ class LumberTab(_GeoTab):
             ("stock", "Stock lengths (ft)", self.stock),
             self._len("kerf", "small", "Saw kerf", "1/8"),
             ("price", "Price (optional)", self.price)))
-        self._layout = layout
+        self._lay = layout
         self.update()
 
     def _len_in(self, text):
@@ -796,7 +796,7 @@ class LumberTab(_GeoTab):
         return v if r["dim"] == 1 else v          # a bare number: inches
 
     def result(self):
-        lay = self._layout
+        lay = self._lay
         cuts = lay.parse_cuts(self.cuts.text(), self._len_in)
         try:
             stock = [float(x) for x in self.stock.text().replace(";", ",")

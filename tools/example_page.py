@@ -8,6 +8,7 @@ import html
 import re
 
 from quanticalc import __version__
+from quanticalc.engine.disclaimer import FULL as DISCLAIMER_FULL, SHORT as DISCLAIMER_SHORT
 from quanticalc.ui import webcalc
 
 SOFTWARE = "https://quantisheet.com/#platforms"
@@ -116,7 +117,8 @@ def page():
     </div>
     {get_block()}
   </section>{parts}
-  <p class="aid">Examples only. QuantiCalc is a calculation aid; users are responsible for verifying all quantities, units and bids.</p>
+  <p class="aid">Examples only. {e(DISCLAIMER_SHORT)}</p>
+  <details class="aid"><summary>Disclaimer</summary>{"".join(f"<p>{e(x)}</p>" for x in DISCLAIMER_FULL)}</details>
 </main>
 <footer class="foot">
   QuantiCalc {__version__} · the calculators from <a href="https://quantisheet.com">QuantiSheet</a> ·
