@@ -116,6 +116,24 @@ def agree_to_terms(store, ask=None):
     return True
 
 
+def check():
+    """`QuantiCalc --check`: open the window, work out every calculator once
+    and quit. CI runs it on each packaged app, because a package can be
+    built without error and still be missing the calculators."""
+    host.install(QuantiCalcHost())
+    dark_palette(QApplication.instance(), host.DARK)
+    w = Window()
+    w.show()
+    tabs = w.calc.tabs
+    for i in range(tabs.count()):
+        tabs.setCurrentIndex(i)
+        QApplication.processEvents()
+        if not w.calc.copy() and tabs.tabText(i) != "Calculator":
+            raise RuntimeError(f"no answer from {tabs.tabText(i)}")
+    w.date_calculators().close()
+    return 0
+
+
 def main(argv=None):
     app = QApplication(sys.argv if argv is None else argv)
     app.setOrganizationName("Allstate Services LLC")
@@ -126,6 +144,8 @@ def main(argv=None):
     icon = os.path.join(os.path.dirname(quanticalc.ui.__file__), "icon.png")
     if os.path.isfile(icon):
         app.setWindowIcon(QIcon(icon))
+    if "--check" in app.arguments():
+        return check()
     store = QSettings()
     if not agree_to_terms(store):
         return 0
