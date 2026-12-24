@@ -102,6 +102,9 @@ class _ResultLabel(QLabel):
         return _fitted_hint(self, super().minimumSizeHint())
 
     def setText(self, t):                                 # noqa: N802
+        owner = getattr(self, "owner", None)
+        if owner is not None:                 # Dec 24: show your work
+            t = f"{t}{owner.work_html()}"
         if self.show_metric:
             from ..engine.calcunits import metric_beside
             t = metric_beside(t)
@@ -122,6 +125,7 @@ class _Base(QWidget):
         self.v.addLayout(self.form)
         self.out = _ResultLabel()
         self.out.setObjectName("calcResult")
+        self.out.owner = self
         self.out.setWordWrap(True)
         self.v.addWidget(self.out)
         self.v.addStretch(1)
@@ -242,7 +246,7 @@ class ConcreteTab(_Base):
             f"{self.waste.value():g}% waste ({_c2(r['cy']):,.2f} CY net, "
             f"{r['cf']:,.1f} cu ft)<br>Order: <b>{_c2(r['order_cy']):,.2f} CY</b>"
             f" - {r['trucks']} truck(s) at {calc.TRUCK_CY:g} CY"
-            + self._extra_html(r) + self.work_html())
+            + self._extra_html(r))
         return r
 
     def work(self):
@@ -1387,7 +1391,7 @@ class _FormTab(_Base):
         except (ValueError, AttributeError, KeyError) as e:
             self.out.setText(str(e))
             return None
-        self.out.setText(self.html(r) + self.work_html())
+        self.out.setText(self.html(r))
         return r
 
 

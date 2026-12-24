@@ -1400,3 +1400,8 @@ def _retaining_work(self):
 
 
 RetainingTab.work = _retaining_work
+
+
+# Dec 24: show your work for the rest of the calculators
+from . import work as _work  # noqa: E402
+_work.install()
