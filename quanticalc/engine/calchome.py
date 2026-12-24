@@ -81,6 +81,12 @@ CARDS = [
      "Board feet, cuts, boards to buy", ["Lumber & Cut List"],
      "lumber board feet cut list cutting plan stock lengths offcuts waste "
      "boards to buy kerf"),
+    ("ramp", "\u267F", "Ramps (ADA)", "Runs, landings, handrails",
+     ["Ramp (ADA)"], "ada ramp accessible wheelchair slope 1:12 landing "
+     "handrail ibc 1012 accessibility"),
+    ("egress", "\U0001F6AA", "Egress", "Occupant load, exits, widths",
+     ["Egress"], "egress occupant load exits exit width travel distance "
+     "means of egress ibc chapter 10 life safety fire"),
     ("convert", "\U0001F4CF", "Unit Converter",
      "Feet-inches, metric, volume, weight", ["Unit Converter"],
      "convert metric feet inches meters yards gallons kg"),
@@ -137,6 +143,10 @@ ICONS = {
         '<path d="M3 5v14M21 5v14M7 7v10M11 7v10M15 7v10M19 7v10"/><path d="M3 12h2"/>',
     'lumber':
         '<rect x="3" y="7" width="18" height="10" rx="1"/><path d="M8 7v10M14 7v10"/><circle cx="18" cy="12" r="1.5"/>',
+    'ramp':
+        '<path d="M3 19h18L3 9z"/><circle cx="16" cy="7" r="2"/>',
+    'egress':
+        '<path d="M14 3h6v18h-6"/><path d="M4 12h10M10 8l4 4-4 4"/>',
     'convert':
         '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
     'more':

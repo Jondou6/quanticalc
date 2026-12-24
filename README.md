@@ -1,6 +1,8 @@
 # QuantiCalc
 
 QuantiSheet's construction calculators as an app of their own: a Calculator card (Basic, Scientific and a Feet-Inch keypad for tape-measure lengths), Concrete, Brick & Block, Steel & Rebar, Plaster & Stucco, Tiles & Flooring, Paint, Drywall, Roofing, Earthwork & Haul, Aggregate / Asphalt, Framing & Lumber, Structural, MEP, Stairs, Triangles & Rafters, Circles & Arcs, Fence & Deck, Pavers & Parking, Siding & Trim, Spacing & Balusters, Lumber & Cut List, Unit Converter and Date & Time. The home screen has a search box with the recently used cards first, every calculator works in Imperial or Metric, and My List keeps answers to copy or share together.
+- **Ramps (ADA)**: runs of 30" rise at most with 60" landings (60" × 60" at turns), slope, footprint for straight, L or switchback ramps, handrail length and a code check (2010 ADA Standards 405, IBC 1012), with a drawing.
+- **Egress**: occupant load from up to three spaces (IBC Table 1004.5), stair and door width, number of exits, exit separation and travel distance (IBC Chapter 10).
 
 **One engine, two apps.** This package is the only copy of the calculators. [QuantiSheet](https://quantisheet.com) installs it and re-exports it under its old module names (`app/calculators.py` and the rest), so a new calculator, formula change or bug fix made here reaches QuantiSheet and QuantiCalc together.
 

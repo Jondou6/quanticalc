@@ -75,7 +75,7 @@ def plan(total_rise, code="irc", riser_max=None, tread=None, nosing=None,
          tread_thick=1.0, width=None, occupants_50=True, layout="straight",
          landing_at=None, landing_depth=None, floor_thick=10.0,
          opening=None, board_depth=11.25, stringer_spacing=16.0,
-         space=None):
+         space=None, landings_wanted=None):
     """Lay out a stair. Returns the flights, the totals, the stringers, the
     headroom and opening, and `checks`: (ok, what, section) for each limit,
     where ok is True, False (fails) or None (advice)."""
@@ -103,6 +103,16 @@ def plan(total_rise, code="irc", riser_max=None, tread=None, nosing=None,
         lower = int(landing_at) if landing_at else n // 2
         lower = min(max(1, lower), n - 1)
         flights = [lower, n - lower]
+    elif layout == "straight" and landings_wanted and n >= 2:
+        # a straight run with landings chosen: the first after landing_at
+        # risers if given, the rest split as evenly as the risers allow
+        want = min(int(landings_wanted), n - 1)
+        if landing_at and want == 1:
+            lower = min(max(1, int(landing_at)), n - 1)
+            flights = [lower, n - lower]
+        else:
+            base_k, extra = divmod(n, want + 1)
+            flights = [base_k + (1 if i < extra else 0) for i in range(want + 1)]
     max_k = max(1, int(r["flight_rise_max"] // riser))
     auto_landings = 0
     while any(k > max_k for k in flights):
@@ -125,6 +135,20 @@ def plan(total_rise, code="irc", riser_max=None, tread=None, nosing=None,
                    "line": math.hypot(f_rise, run) if run else f_rise,
                    "span": run})
         base += f_rise
+    for f in fl:
+        f["stock"] = next((st for st in STOCK_FT if st * 12 >= f["line"] + board_depth),
+                          math.ceil((f["line"] + board_depth) / 12))
+    # each landing: its height above the lower floor (the walking surface,
+    # a whole number of risers up), the frame under it and its size
+    land_list = []
+    for i, f in enumerate(fl[:-1]):
+        h = f["base"] + f["rise"]
+        size_w = 2 * width if layout == "U" else width
+        land_list.append({"after": sum(x["risers"] for x in fl[:i + 1]),
+                          "height": h, "frame": h - tread_thick,
+                          "width": size_w, "depth": land})
+    # every stairway needs a landing (clear floor) at the top and bottom
+    end_depth = r["landing_min"] if r["short"] == "IRC" else min(width, r["landing_cap"])
     total_treads = sum(f["treads"] for f in fl)
     total_run = sum(f["run"] for f in fl)
     if layout == "straight":
@@ -188,6 +212,8 @@ def plan(total_rise, code="irc", riser_max=None, tread=None, nosing=None,
         need = _landing_depth(r, width, layout)
         check(land >= need - 1e-9,
               f"Landing {land:g}\" deep (at least {need:g}\")", "landing")
+    check(None, f"A landing at the top and bottom: clear floor at least "
+          f"{end_depth:g}\" deep and as wide as the stair", "landing")
     if opening is not None and opening > 0:
         check(opening >= open_need - 1e-9,
               f"Stairwell opening {opening:g}\" long gives "
@@ -224,6 +250,9 @@ def plan(total_rise, code="irc", riser_max=None, tread=None, nosing=None,
     marks = [round(step * i, 4) for i in range(1, max(f["risers"] for f in fl))]
 
     return {
+        "landing_list": land_list, "end_depth": end_depth,
+        "length_with_ends": length + (2 * end_depth if layout == "straight"
+                                      else end_depth * 2),
         "step_on_stringer": step, "marks": marks, "space": space,
         "code": r["name"], "short": r["short"], "rules": r,
         "layout": layout, "layout_name": LAYOUTS[layout],
@@ -353,6 +382,13 @@ def diagram(p, fmt=None, colors=None):
           - 1e-9 else c["head"])
     label(X(x0) + fs * 0.4, Y(y0 + min(hr, under - y0) / 2),
           f"{fmt(hr)} headroom", "start", c["head"])
+    # each landing's height, written on it
+    xl = 0.0
+    for i, f in enumerate(p["flights"][:-1]):
+        xl += f["run"]
+        h = f["base"] + f["rise"]
+        label(X(xl + land / 2), Y(h) - fs * 0.5, f"Landing {fmt(h)}", "middle")
+        xl += land
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W:.0f} '
            f'{H:.0f}" width="100%" role="img" aria-label="Stair elevation">']
     svg += out

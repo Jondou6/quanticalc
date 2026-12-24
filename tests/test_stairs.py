@@ -79,3 +79,24 @@ def test_drawing():
 def test_refuses():
     with pytest.raises(st.StairError):
         st.plan(0)
+
+
+def test_landings_you_choose_on_a_straight_run():
+    p = st.plan(106.5, landings_wanted=1)
+    assert [f["risers"] for f in p["flights"]] == [7, 7]
+    (land,) = p["landing_list"]
+    assert land["after"] == 7 and land["height"] == pytest.approx(53.25)
+    assert land["frame"] == pytest.approx(52.25) and land["depth"] == 36
+    assert p["length"] == pytest.approx(6 * 10 * 2 + 36)
+    assert p["length_with_ends"] == pytest.approx(p["length"] + 72)
+    assert [f["stock"] for f in p["flights"]] == [8, 8]
+    q = st.plan(106.5, landings_wanted=1, landing_at=5)
+    assert [f["risers"] for f in q["flights"]] == [5, 9]
+    two = st.plan(168, code="ibc", width=48, landings_wanted=2)
+    assert [l["height"] for l in two["landing_list"]] == [56, 112]
+
+
+def test_u_landing_spans_both_flights():
+    (land,) = st.plan(120, layout="U")["landing_list"]
+    assert land["width"] == 72 and land["height"] == 60
+    assert "Landing 5'" in st.diagram(st.plan(120, layout="U"))
