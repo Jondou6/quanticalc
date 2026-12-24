@@ -691,3 +691,139 @@ class SidingTab(_GeoTab):
              ("", f"{r['nails_lb']} lb", "siding nails")],
             "Openings count as 15 SF each, with 16 LF of J-channel. Soffit, "
             "fascia and house wrap are separate.")
+
+
+class SpacingTab(_GeoTab):
+    """Even spacing for balusters, pickets, slats, deck boards or studs, with
+    marks from one zero (Dec 24)."""
+    TITLE = "Spacing"
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        from PySide6.QtWidgets import QSpinBox
+        self.ends = _combo([("Between two posts (a gap at each end)", "posts"),
+                            ("A member at each end (boards, slats)", "boards")])
+        self.how = _combo([("Fewest members, every gap under the largest gap",
+                            "gap"), ("A set number of members", "count")])
+        self.count = QSpinBox()
+        self.count.setRange(1, 2000)
+        self.count.setValue(20)
+        self.angle = _spin(0, "°", 60, 1)
+        self._rows_in((
+            ("ends", "Run", self.ends),
+            self._len("length", "len", "Length (post to post, level)", "6"),
+            self._len("member", "small", "Member width", "1-1/2"),
+            ("how", "Work out", self.how),
+            self._len("gap", "small", "Largest gap", "4"),
+            ("count", "Members", self.count),
+            ("angle", "Rail slope (0 = level; stairs about 35°)",
+             self.angle)))
+        self.how.currentIndexChanged.connect(self._refresh)
+        self._refresh()
+
+    def _refresh(self, *_):
+        hide = "gap" if self.how.currentData() == "count" else "count"
+        self._show([k for k in ("ends", "length", "member", "how", "gap",
+                                "count", "angle") if k != hide])
+        self.update()
+
+    def result(self):
+        from ..engine import layout
+        n = self.count.value() if self.how.currentData() == "count" else None
+        return layout.spacing(self.inches("length"), self.inches("member"),
+                              n, self.inches("gap"), self.ends.currentData(),
+                              self.angle.value())
+
+    def html(self, r):
+        D = self.D
+        rail = " along the rail" if r["along"] != 1 else ""
+        out = self.mat(
+            f"{r['count']} members, gaps of {D(r['gap'])}",
+            [("", D(r["gap"]), f"between members ({r['gaps']} gaps, level)"),
+             ("", D(r["rail_gap"]) if r["along"] != 1 else "",
+              "gap measured along the rail"),
+             ("", D(r["on_center"] * r["along"]), f"on center{rail}")],
+            ("Every gap is under 4\": a 4\" sphere can't pass (guards, IRC "
+             "R312.1.3 and IBC 1015.4). " if r["ok"] else
+             "Gaps of 4\" or more: guards must stop a 4\" sphere (IRC "
+             "R312.1.3, IBC 1015.4). ") + "Check the cut ends fit before "
+            "fixing.")
+        near = " · ".join(D(x) for x in r["near"][:40])
+        more = " …" if r["count"] > 40 else ""
+        out += (f"<br><b>Marks from zero{rail}</b> (near edge of each member)"
+                f"<br><small>{near}{more}</small>")
+        return out
+
+
+class LumberTab(_GeoTab):
+    """Board feet, and a cut list packed into stock lengths with the boards
+    to buy (Dec 24)."""
+    TITLE = "Lumber & Cut List"
+
+    def __init__(self, doc=None, mode=cu.IMPERIAL):
+        super().__init__(doc, mode)
+        from PySide6.QtWidgets import QLineEdit
+        from ..engine import layout
+        self.size = _combo([(k, k) for k in ("2x4", "2x6", "2x8", "2x10",
+                                             "2x12", "2x3", "4x4", "4x6",
+                                             "6x6", "1x4", "1x6", "1x8",
+                                             "1x10", "1x12")])
+        self.cuts = QLineEdit("6 x 8' 6\", 4 x 32\", 2 x 10' 2\"")
+        self.cuts.setToolTip("Quantity x length, separated by commas")
+        self.stock = QLineEdit("8, 10, 12, 16")
+        self.price = _spin(0, " $ / board ft", 100, 2)
+        self._rows_in((
+            ("size", "Board", self.size),
+            ("cuts", "Cuts (qty x length, ...)", self.cuts),
+            ("stock", "Stock lengths (ft)", self.stock),
+            self._len("kerf", "small", "Saw kerf", "1/8"),
+            ("price", "Price (optional)", self.price)))
+        self._layout = layout
+        self.update()
+
+    def _len_in(self, text):
+        from ..engine import ftin
+        t = str(text).strip()
+        if self.mode == cu.METRIC:
+            try:
+                return float(t) / 25.4            # a bare number is mm
+            except ValueError:
+                pass
+        r = ftin.evaluate(t)
+        if r["error"] or r["dim"] not in (0, 1):
+            raise ValueError(f"Can't read the length {t!r}.")
+        v = r["quantity"].v
+        return v if r["dim"] == 1 else v          # a bare number: inches
+
+    def result(self):
+        lay = self._layout
+        cuts = lay.parse_cuts(self.cuts.text(), self._len_in)
+        try:
+            stock = [float(x) for x in self.stock.text().replace(";", ",")
+                     .split(",") if x.strip()]
+        except ValueError:
+            raise ValueError("Stock lengths: feet, separated by commas.")
+        if self.mode == cu.METRIC:
+            stock = [s / 0.3048 for s in stock]   # typed as metres
+        r = lay.cut_list(cuts, stock or lay.STOCK_FT, self.inches("kerf"))
+        t, w = (int(x) for x in self.size.currentData().split("x"))
+        bf = sum(lay.board_feet(t, w, b["stock_in"] / 12) for b in r["boards"])
+        return dict(r, bf=bf, cost=bf * self.price.value(), nominal=(t, w))
+
+    def html(self, r):
+        D = self.D
+        size = self.size.currentData()
+        shop = ", ".join(f"{n} × {D(s)}" for s, n in r["shopping"])
+        rows = [("", f"{r['count']}", f"{size} boards to buy: {shop}"),
+                ("", f"{r['bf']:,.1f}", "board feet"),
+                ("", f"${r['cost']:,.2f}" if r["cost"] else "", "lumber"),
+                ("", f"{r['waste_pct']:.1f}%", f"offcuts ({r['pieces']} cuts)")]
+        out = self.mat(f"{r['count']} boards: {shop}", rows,
+                       "Longest cuts first, each board bought as the shortest "
+                       "stock length its cuts fit, with one kerf per cut.")
+        plan = "".join(
+            f"<tr><td style='padding-right:8px'><b>{D(b['stock_in'])}</b></td>"
+            f"<td>{' + '.join(D(c) for c in b['cuts'])}</td>"
+            f"<td style='color:gray;padding-left:8px'>offcut "
+            f"{D(b['offcut'])}</td></tr>" for b in r["boards"][:60])
+        return out + f"<br><b>Cutting plan</b><table>{plan}</table>"
