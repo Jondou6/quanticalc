@@ -64,7 +64,9 @@ jobs:
           - os: macos-latest
             icon: assets/icon-1024.png
             name: Mac
-          - os: ubuntu-latest
+          # not ubuntu-latest: an app built there needs that system's newest
+          # glibc and won't start on the Linux most people have
+          - os: ubuntu-22.04
             icon: assets/icon-1024.png
             name: Linux
     runs-on: ${{ matrix.os }}
@@ -103,7 +105,9 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          ARGS=(--noconfirm --windowed --name QuantiCalc --icon "${{ matrix.icon }}" --collect-data quanticalc)
+          # --paths: PyInstaller can't see a package installed with pip -e, and
+          # leaves it out with only a warning
+          ARGS=(--noconfirm --windowed --name QuantiCalc --icon "${{ matrix.icon }}" --paths . --collect-data quanticalc)
           if [ "${{ runner.os }}" = "macOS" ]; then
             ARGS+=(--osx-bundle-identifier com.quantisheet.QuantiCalc)
             if [ -n "${MAC_IDENTITY:-}" ]; then
@@ -130,6 +134,14 @@ jobs:
           xcrun stapler staple "$APP"
           spctl --assess --type execute --verbose "$APP"
           rm "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Start the packaged app and work out every calculator
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          APP=dist/QuantiCalc/QuantiCalc
+          if [ "${{ runner.os }}" = "macOS" ]; then APP=dist/QuantiCalc.app/Contents/MacOS/QuantiCalc; fi
+          "$APP" --check
 
       - name: Zip
         shell: bash

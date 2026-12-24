@@ -1,6 +1,6 @@
 {
   "name": "quanticalc-mobile",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "private": true,
   "description": "QuantiCalc for iPhone, iPad and Android: the web build in a Capacitor app",
   "license": "SEE LICENSE IN ../../LICENSING.md",
