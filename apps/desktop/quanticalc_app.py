@@ -87,6 +87,35 @@ class Window(QMainWindow):
         return d
 
 
+TERMS_KEY = "legal/terms_agreed"
+
+
+def agree_to_terms(store, ask=None):
+    """The first time (and whenever the wording changes) the full
+    disclaimer must be agreed to before the calculators open (legal review,
+    Dec 24). ask(text) returns True for I Understand and Agree; the default
+    is a dialog with that button and Quit. Returns True if agreed."""
+    from quanticalc.engine import disclaimer
+    if store.value(TERMS_KEY) == disclaimer.VERSION:
+        return True
+    if ask is None:
+        def ask(_text):
+            from PySide6.QtWidgets import QMessageBox
+            box = QMessageBox()
+            box.setWindowTitle("Before you start")
+            box.setIcon(QMessageBox.Information)
+            box.setTextFormat(1)                   # Qt.RichText
+            box.setText(disclaimer.html())
+            ok = box.addButton(disclaimer.AGREE, QMessageBox.AcceptRole)
+            box.addButton("Quit", QMessageBox.RejectRole)
+            box.exec()
+            return box.clickedButton() is ok
+    if not ask(disclaimer.full_text()):
+        return False
+    store.setValue(TERMS_KEY, disclaimer.VERSION)
+    return True
+
+
 def main(argv=None):
     app = QApplication(sys.argv if argv is None else argv)
     app.setOrganizationName("Allstate Services LLC")
@@ -98,6 +127,8 @@ def main(argv=None):
     if os.path.isfile(icon):
         app.setWindowIcon(QIcon(icon))
     store = QSettings()
+    if not agree_to_terms(store):
+        return 0
     calcunits.use_store(lambda k: store.value(k), store.setValue)
     host.install(QuantiCalcHost())
     dark_palette(app, host.DARK)
