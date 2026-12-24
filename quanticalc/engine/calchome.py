@@ -81,6 +81,9 @@ CARDS = [
      "Board feet, cuts, boards to buy", ["Lumber & Cut List"],
      "lumber board feet cut list cutting plan stock lengths offcuts waste "
      "boards to buy kerf"),
+    ("retaining", "\U0001F9F1", "Retaining Walls", "Block, CMU or concrete",
+     ["Retaining Wall"], "retaining wall segmental block srw geogrid cmu "
+     "concrete cantilever footing drainage stone landscape wall"),
     ("ramp", "\u267F", "Ramps (ADA)", "Runs, landings, handrails",
      ["Ramp (ADA)"], "ada ramp accessible wheelchair slope 1:12 landing "
      "handrail ibc 1012 accessibility"),
@@ -143,6 +146,8 @@ ICONS = {
         '<path d="M3 5v14M21 5v14M7 7v10M11 7v10M15 7v10M19 7v10"/><path d="M3 12h2"/>',
     'lumber':
         '<rect x="3" y="7" width="18" height="10" rx="1"/><path d="M8 7v10M14 7v10"/><circle cx="18" cy="12" r="1.5"/>',
+    'retaining':
+        '<path d="M5 21V5h5v16M10 21h10M10 9l9 12"/><path d="M5 9h5M5 13h5M5 17h5"/>',
     'ramp':
         '<path d="M3 19h18L3 9z"/><circle cx="16" cy="7" r="2"/>',
     'egress':

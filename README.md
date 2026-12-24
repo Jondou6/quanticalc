@@ -1,6 +1,6 @@
 # QuantiCalc
 
-QuantiSheet's construction calculators as an app of their own: a Calculator card (Basic, Scientific and a Feet-Inch keypad for tape-measure lengths), Concrete, Brick & Block, Steel & Rebar, Plaster & Stucco, Tiles & Flooring, Paint, Drywall, Roofing, Earthwork & Haul, Aggregate / Asphalt, Framing & Lumber, Structural, MEP, Stairs, Triangles & Rafters, Circles & Arcs, Fence & Deck, Pavers & Parking, Siding & Trim, Spacing & Balusters, Lumber & Cut List, Ramps (ADA 405 / IBC 1012), Egress (IBC Chapter 10 occupant load, exits and widths), Unit Converter and Date & Time. The home screen has a search box with the recently used cards first, every calculator works in Imperial or Metric, and My List keeps answers to copy or share together.
+QuantiSheet's construction calculators as an app of their own: a Calculator card (Basic, Scientific and a Feet-Inch keypad for tape-measure lengths), Concrete, Brick & Block, Steel & Rebar, Plaster & Stucco, Tiles & Flooring, Paint, Drywall, Roofing, Earthwork & Haul, Aggregate / Asphalt, Framing & Lumber, Structural, MEP, Stairs, Triangles & Rafters, Circles & Arcs, Fence & Deck, Pavers & Parking, Siding & Trim, Spacing & Balusters, Lumber & Cut List, Retaining Walls (segmental block, CMU or poured concrete), Ramps (ADA 405 / IBC 1012), Egress (IBC Chapter 10 occupant load, exits and widths), Unit Converter and Date & Time. The home screen has a search box with the recently used cards first, every calculator works in Imperial or Metric, and My List keeps answers to copy or share together.
 
 **One engine, two apps.** This package is the only copy of the calculators. [QuantiSheet](https://quantisheet.com) installs it and re-exports it under its old module names (`app/calculators.py` and the rest), so a new calculator, formula change or bug fix made here reaches QuantiSheet and QuantiCalc together.
 
@@ -83,3 +83,13 @@ QuantiCalc is dual-licensed by Allstate Services LLC:
 - **Apple App Store / proprietary builds:** Official builds published by Allstate Services LLC on the Apple App Store are distributed under Allstate Services LLC's proprietary App Store license (Apple's Standard EULA), not the AGPL.
 
 See [`LICENSING.md`](LICENSING.md) for full details, third-party notices, and contributor (CLA) requirements. © 2026 Allstate Services LLC.
+
+## QuantiCalc Connect (MCP)
+
+Other tools and AI chats can run QuantiCalc's own calculators instead of doing the math themselves. `quanticalc-mcp` (or `python -m quanticalc.mcp_server`) is an MCP server over stdio that needs no Qt and nothing else installed. Its tools are `list_calculators`, `describe_calculator` (fields, values and options) and `run_calculator` (fill the fields by label and get the answer, details, code checks and disclaimer). In Claude Desktop:
+
+```json
+{"mcpServers": {"quanticalc": {"command": "quanticalc-mcp"}}}
+```
+
+From Python: `from quanticalc import connect; connect.run("Stairs", {"Code": "IBC", "Floor to floor": "12 ft"})`.

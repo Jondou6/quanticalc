@@ -2124,6 +2124,7 @@ class CalculatorDialog(QDialog):
         self.lumber = gu.LumberTab(doc, self.units)
         self.ramp = gu.RampTab(doc, self.units)
         self.egress = gu.EgressTab(doc, self.units)
+        self.retaining = gu.RetainingTab(doc, self.units)
         for w, name in ((self.rebar, "Rebar"), (self.beam, "Beam / Header"),
                         (self.column, "Column / Post"),
                         (self.footing, "Footing Size"),
@@ -2153,7 +2154,8 @@ class CalculatorDialog(QDialog):
                         (self.spacing, "Spacing"),
                         (self.lumber, "Lumber && Cut List"),
                         (self.ramp, "Ramp (ADA)"),
-                        (self.egress, "Egress")):
+                        (self.egress, "Egress"),
+                        (self.retaining, "Retaining Wall")):
             # the longer forms scroll rather than stretch the window
             area = QScrollArea()
             area.setWidgetResizable(True)
