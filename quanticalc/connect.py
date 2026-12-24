@@ -228,6 +228,8 @@ def run(name, inputs=None, units="imperial", drawing=False):
            "answer": st["text"], "details": plain(st["result"]),
            "inputs": {k: _describe_field(r)["value"]
                       for k, r in _fields(st).items()},
+           "work": [f"{t} ({ref})" if ref else t
+                    for t, ref in w.dialog()._tab().work_lines()],
            "disclaimer": disclaimer.SHORT}
     if drawing and st.get("svg"):
         out["drawing_svg"] = st["svg"]

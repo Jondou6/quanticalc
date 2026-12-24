@@ -20,6 +20,8 @@ SCRIPT = textwrap.dedent(r'''
     r = c.run("Stairs", {"Code": "IBC", "Floor to floor": "12 ft"})
     assert r["answer"].startswith("Stairs - 21 risers"), r["answer"]
     assert "IBC 1011.5.2" in r["answer"] and r["disclaimer"] == disclaimer.SHORT
+    assert r["work"][0].startswith("Risers: 12' floor to floor"), r["work"]
+    assert "How it's worked out" in r["details"]
 
     r2 = c.run("Stairs")                                # fresh defaults
     assert "Residential (IRC)" in r2["answer"]

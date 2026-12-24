@@ -30,7 +30,7 @@
   // the forms' answers are QuantiSheet's own little HTML (bold, tables,
   // line breaks); anything else is dropped
   const OK = new Set(["B", "I", "BR", "SMALL", "SPAN", "TABLE", "TBODY", "TR",
-    "TD", "TH", "SUP", "SUB", "U", "P", "DIV", "UL", "LI", "FONT"]);
+    "TD", "TH", "SUP", "SUB", "U", "P", "DIV", "UL", "OL", "LI", "FONT"]);
   // a calculator's own drawing (Stairs): only drawing elements and their
   // geometry and paint attributes are kept
   const SVG_OK = new Set(["svg", "g", "path", "line", "rect", "polyline", "polygon", "circle", "text"]);
