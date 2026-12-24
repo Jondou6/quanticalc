@@ -323,10 +323,12 @@ jobs:
     # xcode-27 runner and cancels the job after 15 minutes, which used to skip
     # the whole draft. The iOS build goes to TestFlight from its own job;
     # re-run just that job ("Re-run failed jobs") when it happens.
+    # Nor on the Mac app (Dec 24), for the same reason: re-run failed jobs
+    # later and it is added to the draft. An app that doesn't pass its
+    # --check is never uploaded, so it can't get here.
     if: >-
       always() && startsWith(github.ref, 'refs/tags/v') &&
-      needs.web.result == 'success' && needs.desktop.result == 'success' &&
-      needs.android.result == 'success'
+      needs.web.result == 'success' && needs.android.result == 'success'
     needs: [web, desktop, android, ios]
     runs-on: ubuntu-latest
     permissions:
@@ -340,9 +342,15 @@ jobs:
           path: out
       - uses: actions/download-artifact@v4
         with:
-          name: quanticalc-android
+          pattern: quanticalc-android
+          merge-multiple: true
           path: out
-      - run: ls -la out
+      - name: The Windows, Linux and Android apps are here, or this adds the Mac app later
+        run: |
+          mkdir -p out; ls -la out; cd out
+          if [ -f QuantiCalc-Windows.zip ] && [ -f QuantiCalc-Linux.tar.gz ] && [ -f QuantiCalc-Android.apk ]; then exit 0; fi
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && [ -f QuantiCalc-Mac.zip ]; then exit 0; fi
+          echo "::error::an app is missing"; exit 1
       # a draft: leave it unpublished. The Play bundle is for the Play Console;
       # the iOS build goes to TestFlight
       - uses: softprops/action-gh-release@v2
