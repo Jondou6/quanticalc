@@ -132,3 +132,7 @@ input,select,textarea{font-size:max(16px,1em)}
 #terms p,#aboutTerms p{font-size:14px;line-height:1.5}
 @media print{.disclaimer{display:block!important;color:#000}.disclaimer .termsLink{display:none}}
 .disclaimer .link{border:0;background:none;color:var(--acc-text);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+/* legal review (Dec 24): a stamp on printed and PDF plans */
+.stamp{display:none}
+@media print{.stamp{display:block!important;font-weight:800;font-size:14px;letter-spacing:.02em;border:2px solid #000;padding:6px 10px;margin:10px 0;text-align:center;color:#000!important}}
+#terms p strong,#aboutTerms p strong{font-weight:700}

@@ -489,6 +489,8 @@
     btn.dataset.label = was; btn.textContent = msg;
     setTimeout(() => { btn.textContent = was; }, 1400);
   }
+  const SHORT = "Estimates only—not engineering, code-compliance, or construction drawings. Verify every result against local codes, plans, and field conditions before you build, order, or bid. Calculations can be wrong; use at your own risk.";
+  const withShort = (t) => (t ? `${t.trimEnd()}\n\n${SHORT}` : t);
   async function copyText(btn, t) {
     if (!t) { flash(btn, "Nothing to copy"); return; }
     try { await navigator.clipboard.writeText(t); flash(btn, "Copied"); }
@@ -534,11 +536,11 @@
   $("listbtn").addEventListener("click", () => { listOpen = true; draw(state); window.scrollTo(0, 0); });
   $("addlist").addEventListener("click", () => addToList($("addlist")));
   $("kadd").addEventListener("click", () => addToList($("kadd")));
-  $("share").addEventListener("click", () => shareText(state && state.text, currentTitle()));
+  $("share").addEventListener("click", () => shareText(withShort(state && state.text), currentTitle()));
   $("kshare").addEventListener("click", () => shareText(state && state.text, currentTitle()));
   $("kcopy").addEventListener("click", () => copyText($("kcopy"), state && state.text));
-  $("lcopy").addEventListener("click", () => copyText($("lcopy"), listText(loadList())));
-  $("lshare").addEventListener("click", () => shareText(listText(loadList()), "QuantiCalc list"));
+  $("lcopy").addEventListener("click", () => copyText($("lcopy"), withShort(listText(loadList()))));
+  $("lshare").addEventListener("click", () => shareText(withShort(listText(loadList())), "QuantiCalc list"));
   $("lclear").addEventListener("click", () => {
     if (!confirm("Clear every answer from My list?")) return;
     saveList([]); drawList(); drawListButton();
@@ -551,7 +553,7 @@
     try { localStorage.setItem("qcUnits", b.dataset.u); } catch (e) { /* private mode */ }
     call("units", { u: b.dataset.u }).then(draw);
   }));
-  $("copy").addEventListener("click", () => copyText($("copy"), state && state.text));
+  $("copy").addEventListener("click", () => copyText($("copy"), withShort(state && state.text)));
   $("print").addEventListener("click", () => window.print());
 
   const VERSION = document.querySelector('script[src^="app.js"]').src.split("v=")[1] || "";
@@ -589,11 +591,18 @@
   $("aboutBtn").addEventListener("click", about);
   // the disclaimer (engine/disclaimer.py): shown once before first use,
   // again whenever its wording changes, and from every answer's link
-  const TERMS = "2026-12-24";
+  const TERMS = "2026-12-24.2";
+  let agreed = false;
+  try { agreed = localStorage.getItem("qcTerms") === TERMS; } catch (e) { /* private mode */ }
   document.querySelectorAll(".termsLink").forEach((b) => b.addEventListener("click", () => $("terms").showModal()));
-  $("termsOk").addEventListener("click", () => { try { localStorage.setItem("qcTerms", TERMS); } catch (e) { /* private mode */ } });
-  try { if (localStorage.getItem("qcTerms") !== TERMS) $("terms").showModal(); }
-  catch (e) { $("terms").showModal(); }
+  $("termsOk").addEventListener("click", () => {
+    agreed = true;
+    try { localStorage.setItem("qcTerms", TERMS); } catch (e) { /* private mode */ }
+  });
+  // the first time (and when the wording changes) it can only be closed by
+  // agreeing: Escape and clicks outside don't close it
+  $("terms").addEventListener("cancel", (e) => { if (!agreed) e.preventDefault(); });
+  if (!agreed) $("terms").showModal();
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("sw.js").catch(() => null);
   }

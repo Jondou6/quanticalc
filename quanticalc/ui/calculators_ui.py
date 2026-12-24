@@ -2467,7 +2467,9 @@ class CalculatorDialog(QDialog):
         if _headless():
             return disclaimer.full_text()
         from PySide6.QtWidgets import QMessageBox
-        QMessageBox.information(self, "Disclaimer", disclaimer.full_text())
+        box = QMessageBox(QMessageBox.Information, "Disclaimer",
+                          disclaimer.full_text(), QMessageBox.Ok, self)
+        box.exec()
         return disclaimer.full_text()
 
     def _tab_title(self):
@@ -2514,5 +2516,7 @@ class CalculatorDialog(QDialog):
         if getattr(out, "show_metric", False):
             from ..engine.calcunits import metric_beside
             t = metric_beside(t)
+        from ..engine import disclaimer
+        t = disclaimer.with_short(t)        # legal review, Dec 24
         QApplication.clipboard().setText(t)
         return t
