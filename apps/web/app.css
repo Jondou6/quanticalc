@@ -113,3 +113,13 @@ input,select,textarea{font-size:max(16px,1em)}
 .litems li .x{float:right;margin-left:10px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;min-width:44px;min-height:32px}
 .sect{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:4px 0 8px}
 #recent{margin-bottom:16px}
+/* drawings (Stairs) and Print / PDF (Dec 24) */
+.drawing{margin:12px 0;color:var(--text)}
+.drawing svg{display:block;max-width:100%;height:auto;margin:0 auto 10px}
+@media print{
+  header,.bar,#back,#units,#chips,.actions,#listbtn,#search,footer,.foot{display:none!important}
+  body{background:#fff;color:#000}
+  #calc{display:block!important}
+  .drawing{color:#000;break-inside:avoid}
+  .drawing svg{max-height:60vh}
+}

@@ -1,0 +1,81 @@
+"""Stairs to the IRC or the IBC (Dec 24)."""
+import math
+
+import pytest
+
+from quanticalc.engine import stairs as st
+
+
+def fails(p):
+    return [c for c in p["checks"] if c[0] is False]
+
+
+def test_residential_straight():
+    p = st.plan(106.5)
+    assert p["short"] == "IRC" and p["risers"] == 14 and p["treads"] == 13
+    assert p["riser"] == pytest.approx(7.607, abs=1e-3) and p["run"] == 130
+    assert p["width"] == 36 and p["nosing"] == 0.75 and p["ok"]
+    assert p["landings"] == 0 and p["stringers"] == 4 and p["stringer_stock"] == 16
+    assert p["opening_needed"] == pytest.approx(118.3, abs=0.1)
+    r = 106.5 / 14
+    assert p["throat"] == pytest.approx(11.25 - r * 10 / math.hypot(r, 10))
+    refs = [c[2] for c in p["checks"]]
+    assert "IRC R311.7.5.1" in refs and "IRC R311.7.2" not in refs
+
+
+def test_commercial_is_different():
+    p = st.plan(106.5, code="ibc")
+    assert p["short"] == "IBC" and p["risers"] == 16          # 7" risers
+    assert p["tread"] == 11 and p["width"] == 44 and p["nosing"] == 0
+    assert p["ok"] and any("42\"" in c[1] for c in p["checks"])  # guards
+    small = st.plan(106.5, code="ibc", occupants_50=False)
+    assert small["width"] == 36
+    bad = st.plan(106.5, code="ibc", riser_max=7.75, tread=10, width=36)
+    texts = " ".join(c[1] for c in fails(bad))
+    assert "Risers" in texts and "Treads" in texts and "Width" in texts
+
+
+def test_residential_limits_fail():
+    p = st.plan(106.5, riser_max=8.25, tread=9, width=32, nosing=0)
+    refs = {c[2] for c in fails(p)}
+    assert refs == {"IRC R311.7.5.1", "IRC R311.7.5.2", "IRC R311.7.5.3",
+                    "IRC R311.7.1"}
+
+
+def test_long_rise_gets_a_landing():
+    p = st.plan(168, code="ibc", width=48)                 # 14' floor to floor
+    assert [f["risers"] for f in p["flights"]] == [12, 12]
+    assert p["auto_landings"] == 1 and p["landing_depth"] == 48   # capped
+    assert p["length"] == pytest.approx(242 + 48)
+    irc = st.plan(160)                                      # over 151"
+    assert irc["landings"] == 1 and irc["landing_depth"] == 36
+
+
+def test_l_and_u_layouts():
+    L = st.plan(120, layout="L")
+    assert [f["risers"] for f in L["flights"]] == [8, 8]
+    assert L["length"] == pytest.approx(70 + 36) and L["depth"] == pytest.approx(36 + 70)
+    U = st.plan(144, code="ibc", layout="U", width=44, landing_at=10)
+    assert [f["risers"] for f in U["flights"]] == [10, 11]
+    assert U["depth"] == 88 and U["landing_depth"] == 44
+    assert U["length"] == pytest.approx(max(9, 10) * 11 + 44)
+
+
+def test_opening_and_space_checks():
+    p = st.plan(144, code="ibc", layout="U", width=44, opening=100)
+    assert not p["ok"] and fails(p)[0][2] == "IBC 1011.3"
+    q = st.plan(106.5, space=120)
+    assert not q["ok"] and "needs 10.0\" more" in fails(q)[0][1]
+
+
+def test_drawing():
+    svg = st.diagram(st.plan(106.5))
+    assert svg.startswith("<svg") and svg.count("<svg") == 1
+    assert "headroom" in svg and "Opening" in svg
+    two = st.diagram(st.plan(120, layout="L"))
+    assert two.count("<svg") == 2 and "Plan:" in two
+
+
+def test_refuses():
+    with pytest.raises(st.StairError):
+        st.plan(0)

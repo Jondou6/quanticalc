@@ -27,45 +27,190 @@ class _GeoTab(_UnitTab):
 
 
 class StairsTab(_GeoTab):
-    """Risers, treads and stringer length for a straight stair."""
+    """A stair laid out to the residential (IRC) or commercial (IBC) code:
+    straight, L or U, with landings, stringers, the stairwell opening for
+    headroom, a check of every limit with its section, and a drawing
+    (Dec 24, Jon: "residential and commercial are completely different")."""
     TITLE = "Stairs"
+    ALL = ("code", "layout", "rise", "riser", "tread", "nosing", "thick",
+           "width", "occ", "after", "landing", "floor", "opening", "space",
+           "board", "spacing")
 
     def __init__(self, doc=None, mode=cu.IMPERIAL):
         super().__init__(doc, mode)
-        self.code = _combo([(n, k) for k, (n, *_r) in gc.CODES.items()])
-        self.form.addRow("Code", self.code)
+        from PySide6.QtWidgets import QSpinBox
+        from ..engine import stairs as st
+        self.code = _combo([(r["name"], k) for k, r in st.RULES.items()])
+        self.shape = _combo([(n, k) for k, n in st.LAYOUTS.items()])
+        self.occ = _combo([("50 or more people", True),
+                           ("Fewer than 50 people", False)])
+        self.after = QSpinBox()
+        self.after.setRange(0, 60)
+        self.after.setSpecialValueText("Auto (half way)")
+        self.board = _combo([('2x12 (11-1/4")', 11.25), ('2x10 (9-1/4")', 9.25),
+                             ('2x14 (13-1/4")', 13.25)])
+        self.spacing = _combo([('16" apart', 16.0), ('12" apart', 12.0),
+                               ('18" apart', 18.0), ('24" apart', 24.0)])
         self._rows_in((
-            self._len("rise", "len", "Floor to floor",
-                      "8' 10-1/2\""),
+            ("code", "Code", self.code),
+            ("layout", "Layout", self.shape),
+            self._len("rise", "len", "Floor to floor", "8' 10-1/2\""),
             self._len("riser", "small", "Largest riser", "7-3/4"),
-            self._len("tread", "small", "Tread depth", "10"),
-            self._len("thick", "small", "Tread thickness", "1")))
+            self._len("tread", "small", "Tread depth (run)", "10"),
+            self._len("nosing", "small", "Nosing", "3/4"),
+            self._len("thick", "small", "Tread thickness", "1"),
+            self._len("width", "small", "Stair width", "36"),
+            ("occ", "Occupant load", self.occ),
+            ("after", "Landing after riser", self.after),
+            self._len("landing", "small", "Landing depth (0 = code minimum)",
+                      "0"),
+            self._len("floor", "small", "Floor above, thickness", "10"),
+            self._len("opening", "small", "Stairwell opening (0 = work it out)",
+                      "0"),
+            self._len("space", "len", "Space available (0 = any)", "0"),
+            ("board", "Stringer board", self.board),
+            ("spacing", "Stringers", self.spacing)))
         self.code.currentIndexChanged.connect(self._code_changed)
+        self.shape.currentIndexChanged.connect(self._refresh)
+        self._refresh()
+        self._add_drawing()
+
+    def _add_drawing(self):
+        """The drawing under the answer, on the desktop (the web draws the
+        same SVG itself)."""
+        self.svg = None
+        try:
+            from PySide6.QtSvgWidgets import QSvgWidget
+        except ImportError:                  # the web's stand-in Qt
+            return
+        try:
+            self.svg = QSvgWidget()
+            self.svg.setMinimumHeight(260)
+            self.v.insertWidget(1, self.svg)
+        except (TypeError, AttributeError):
+            self.svg = None
         self.update()
 
     def _code_changed(self, *_):
-        _n, riser, tread, _m = gc.CODES[self.code.currentData()]
-        self._typed["riser"][2].setText(self._fmt("small", riser, self.mode))
-        self._typed["tread"][2].setText(self._fmt("small", tread, self.mode))
+        from ..engine import stairs as st
+        r = st.rules(self.code.currentData())
+        self._quiet = True
+        for key, v in (("riser", r["riser_max"]), ("tread", r["tread_min"]),
+                       ("width", r["width_min"]),
+                       ("nosing", r["nosing_min"] or 0.0)):
+            self._typed[key][2].setText(self._fmt("small", v, self.mode))
+        self._quiet = False
+        self._refresh()
+
+    def _refresh(self, *_):
+        ibc = self.code.currentData() == "ibc"
+        turn = self.shape.currentData() in ("L", "U")
+        self._show([k for k in self.ALL
+                    if not (k == "occ" and not ibc)
+                    and not (k == "after" and not turn)])
+        self.update()
+
+    def plan(self):
+        from ..engine import stairs as st
+        return st.plan(
+            self.inches("rise"), self.code.currentData(),
+            self.inches("riser"), self.inches("tread"), self.inches("nosing"),
+            self.inches("thick"), self.inches("width"),
+            self.occ.currentData(), self.shape.currentData(),
+            self.after.value() or None, self.inches("landing") or None,
+            self.inches("floor"), self.inches("opening") or None,
+            self.board.currentData(), self.spacing.currentData(),
+            self.inches("space") or None)
 
     def result(self):
-        return gc.stairs(self.inches("rise"), self.inches("riser"),
-                         self.inches("tread"), self.code.currentData(),
-                         self.inches("thick"))
+        return self.plan()
+
+    def diagram(self):
+        """The drawing as SVG, for the web page and Print."""
+        from ..engine import stairs as st
+        try:
+            return st.diagram(self.plan(), self.D)
+        except (ValueError, ZeroDivisionError, KeyError):
+            return ""
+
+    def update(self, *_):
+        r = super().update()
+        svg = getattr(self, "svg", None)
+        if svg is not None:
+            d = self.diagram()
+            if d:
+                svg.load(d.split("</svg>")[0].encode() + b"</svg>")
+        return r
 
     def html(self, r):
-        return self.mat(
-            f"{r['risers']} risers of {self.D(r['riser'])}, "
-            f"{r['treads']} treads",
-            [("", self.D(r["run"]), "total run (treads x depth)"),
-             ("", self.D(r["stringer"]), "stringer length, floor to "
-              "landing, before cuts"),
-             ("", f"{r['angle']:.1f}°", "stair angle"),
-             ("", self.D(r["first_riser_cut"]), "first riser on the "
-              "stringer (one tread thickness off)")],
-            (" ".join(r["notes"]) + " " if r["notes"] else
-             f"Meets {r['code']} riser and tread limits. ") +
-            "Check headroom (6' 8\" IRC) and handrails on site.")
+        D = self.D
+        fl = r["flights"]
+        flights = (f"{len(fl)} flights of " + " and ".join(
+            str(f["risers"]) for f in fl) + " risers, "
+            f"{r['landings']} landing{'s' if r['landings'] > 1 else ''} "
+            f"{D(r['landing_depth'])} deep" if r["landings"] else "")
+        if r["auto_landings"]:
+            flights += (f" (added: one flight may rise at most "
+                        f"{D(r['rules']['flight_rise_max'])})")
+        rows = [
+            ("", r["code"], r["layout_name"].lower()),
+            ("", flights and "", ""),
+            ("", D(r["run"]), f"total run ({r['treads']} treads × "
+             f"{D(r['tread'])})"),
+            ("", f"{D(r['length'])} × {D(r['depth'])}",
+             "footprint (length × width)"),
+            ("", f"{r['angle']:.1f}°", "stair angle"),
+            ("", D(r["opening_needed"]), f"stairwell opening needed for "
+             f"{D(r['headroom'])} headroom ({D(r['floor_thick'])} floor)"),
+            ("", f"{r['stringers']}", f"stringers, {r['stringer_stock']}' "
+             f"boards ({D(r['stringer_line'])} along the nosings)"),
+            ("", D(r["throat"]), "of stringer left below the notches"),
+            ("", D(r["first_riser_cut"]), "first riser on the stringer "
+             "(one tread thickness off)"),
+            ("", D(r["step_on_stringer"]), "between marks on the stringer "
+             "edge, from one zero at the bottom"),
+        ]
+        if flights:
+            rows[1] = ("", f"{len(fl)}", flights.split(" ", 1)[1])
+        head = (f"{r['risers']} risers of {D(r['riser'])}, "
+                f"{r['treads']} treads of {D(r['tread'])}")
+        out = self.mat(head, rows)
+        marks = " · ".join(D(m) for m in r["marks"][:16])
+        if marks:
+            out += (f"<br><small style='color:gray'>Marks from the bottom: "
+                    f"{marks}</small>")
+        sign = {True: "<span style='color:#2f9e44'>✓</span>",
+                False: "<span style='color:#e03131'>✗</span>",
+                None: "<span style='color:gray'>•</span>"}
+        out += ("<br><b>Code check</b><table>" + "".join(
+            f"<tr><td style='padding-right:6px'>{sign[ok]}</td><td>{what}"
+            f"</td><td style='color:gray;padding-left:8px'>{ref}</td></tr>"
+            for ok, what, ref in r["checks"]) + "</table>")
+        if r["advice"]:
+            out += "<small style='color:gray'>" + " ".join(r["advice"]) + \
+                "</small><br>"
+        out += ("<small style='color:gray'>Model codes (2021/2024 IRC and "
+                "IBC); the local code and its amendments decide. Not a "
+                "structural design.</small>")
+        return out
+
+    def text(self):
+        try:
+            r = self.plan()
+        except ValueError as e:
+            return f"Stairs - {e}"
+        D = self.D
+        lines = [f"Stairs - {r['risers']} risers of {D(r['riser'])}, "
+                 f"{r['treads']} treads of {D(r['tread'])} ({r['code']}, "
+                 f"{r['layout_name'].lower()})",
+                 f"Total run {D(r['run'])}; footprint {D(r['length'])} x "
+                 f"{D(r['depth'])}; angle {r['angle']:.1f} deg",
+                 f"Stairwell opening {D(r['opening_needed'])}; "
+                 f"{r['stringers']} stringers, {r['stringer_stock']}' boards"]
+        for ok, what, ref in r["checks"]:
+            mark = {True: "OK", False: "FAILS", None: "Note"}[ok]
+            lines.append(f"{mark}: {what} ({ref})")
+        return "\n".join(lines)
 
 
 class TriangleTab(_GeoTab):

@@ -37,9 +37,9 @@ def stairs(total_rise, max_riser=7.75, tread=10.0, code="irc",
     treads = n - 1
     run = treads * tread
     angle = math.degrees(math.atan2(riser, tread))
-    # a stringer runs from the floor to the top landing: one riser more
-    # than the treads, measured along the line of the nosings
-    stringer = math.hypot(rise, run + tread)
+    # along the line of the nosings, from the floor to the top landing
+    # (the same as engine/stairs.py, which the Stairs card uses)
+    stringer = math.hypot(rise, run)
     name, code_riser, code_tread, min_riser = CODES.get(code, CODES["irc"])
     notes = []
     if riser > code_riser + 1e-9:

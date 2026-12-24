@@ -14,7 +14,7 @@ def test_stairs_residential():
     assert r["risers"] == 14 and r["treads"] == 13
     assert r["riser"] == pytest.approx(7.607, abs=1e-3)
     assert r["run"] == 130 and r["ok"]
-    assert r["stringer"] == pytest.approx(math.hypot(106.5, 140))
+    assert r["stringer"] == pytest.approx(math.hypot(106.5, 130))
     assert r["first_riser_cut"] == pytest.approx(r["riser"] - 1)
 
 
