@@ -81,8 +81,9 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
       - run: pip install -e ".[qt]" pyinstaller pillow
-      - name: Smoke test the window
-        run: python -c "import sys; sys.path.insert(0, 'apps/desktop'); from PySide6.QtWidgets import QApplication; a = QApplication([]); import quanticalc_app as q; w = q.Window(); print(w.windowTitle(), w.calc.tabs.count())"
+      - name: A first launch, terms included, then every calculator (from source)
+        timeout-minutes: 2
+        run: python apps/desktop/quanticalc_app.py --check
 
       - name: Mac - the Developer ID certificate in a temporary keychain
         if: runner.os == 'macOS' && env.MAC_SIGN == 'true'
@@ -135,7 +136,7 @@ jobs:
           spctl --assess --type execute --verbose "$APP"
           rm "$RUNNER_TEMP/AuthKey.p8"
 
-      - name: Start the packaged app and work out every calculator
+      - name: The packaged app - a first launch, terms included, then every calculator
         shell: bash
         timeout-minutes: 3
         run: |
