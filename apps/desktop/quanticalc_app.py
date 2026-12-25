@@ -10,7 +10,7 @@ Add to Estimate and Import Roof Report are left out.
     python apps/desktop/quanticalc_app.py"""
 import sys
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMainWindow
 
@@ -104,7 +104,7 @@ def agree_to_terms(store, ask=None):
             box = QMessageBox()
             box.setWindowTitle("Before you start")
             box.setIcon(QMessageBox.Information)
-            box.setTextFormat(1)                   # Qt.RichText
+            box.setTextFormat(Qt.RichText)
             box.setText(disclaimer.html())
             ok = box.addButton(disclaimer.AGREE, QMessageBox.AcceptRole)
             box.addButton("Quit", QMessageBox.RejectRole)
@@ -116,14 +116,23 @@ def agree_to_terms(store, ask=None):
     return True
 
 
-def check():
-    """`QuantiCalc --check`: open the window, work out every calculator once
-    and quit. CI runs it on each packaged app, because a package can be
-    built without error and still be missing the calculators."""
-    host.install(QuantiCalcHost())
-    dark_palette(QApplication.instance(), host.DARK)
-    w = Window()
-    w.show()
+def press_agree():
+    """--check: press I Understand and Agree in the terms dialog, as a person
+    would. Tries again until the dialog is up."""
+    from quanticalc.engine import disclaimer
+    box = QApplication.activeModalWidget()
+    for b in box.buttons() if box else ():
+        if b.text().replace("&", "") == disclaimer.AGREE:
+            return b.click()
+    QTimer.singleShot(100, press_agree)
+
+
+def check(w, store):
+    """Work out every calculator once, and see that the terms aren't asked
+    again. Part of `QuantiCalc --check`."""
+    def asked_again(_text):
+        raise RuntimeError("the terms are asked again after agreeing")
+    agree_to_terms(store, asked_again)
     tabs = w.calc.tabs
     for i in range(tabs.count()):
         tabs.setCurrentIndex(i)
@@ -144,17 +153,25 @@ def main(argv=None):
     icon = os.path.join(os.path.dirname(quanticalc.ui.__file__), "icon.png")
     if os.path.isfile(icon):
         app.setWindowIcon(QIcon(icon))
-    if "--check" in app.arguments():
-        return check()
-    store = QSettings()
+    # --check: a first launch from start to finish, the terms included, then
+    # every calculator, then quit. CI runs it on each packaged app. It takes
+    # the same path as a person's launch, only with empty settings of its own.
+    checking = "--check" in app.arguments()
+    if checking:
+        import tempfile
+        folder = tempfile.TemporaryDirectory()
+        store = QSettings(os.path.join(folder.name, "check.ini"), QSettings.IniFormat)
+        QTimer.singleShot(0, press_agree)
+    else:
+        store = QSettings()
     if not agree_to_terms(store):
-        return 0
+        return 1 if checking else 0
     calcunits.use_store(lambda k: store.value(k), store.setValue)
     host.install(QuantiCalcHost())
     dark_palette(app, host.DARK)
     w = Window()
     w.show()
-    return app.exec()
+    return check(w, store) if checking else app.exec()
 
 
 if __name__ == "__main__":
