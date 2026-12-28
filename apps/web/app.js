@@ -591,7 +591,7 @@
   $("aboutBtn").addEventListener("click", about);
   // the disclaimer (engine/disclaimer.py): shown once before first use,
   // again whenever its wording changes, and from every answer's link
-  const TERMS = "2026-12-24.2";
+  const TERMS = "2026-12-28.1";
   let agreed = false;
   try { agreed = localStorage.getItem("qcTerms") === TERMS; } catch (e) { /* private mode */ }
   document.querySelectorAll(".termsLink").forEach((b) => b.addEventListener("click", () => $("terms").showModal()));

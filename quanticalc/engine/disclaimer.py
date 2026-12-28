@@ -9,7 +9,7 @@ calculator" so QuantiSheet and QuantiOps can share it; full(product)
 names another product where one wants to. Change VERSION whenever the
 wording changes: every app asks people to agree again."""
 
-VERSION = "2026-12-24.2"
+VERSION = "2026-12-28.1"   # .1: NEC, plumbing, soil/geotechnical (the website's Terms, Dec 28)
 COMPANY = "Allstate Services LLC"
 PRODUCT = "this calculator"
 
@@ -34,13 +34,13 @@ _FULL = (
     "Results can be wrong or incomplete. Outputs depend on user inputs, "
     "field conditions, simplified assumptions, typical material values, "
     "and software that may contain errors. Code checks reference general "
-    "model codes and standards (such as the 2021/2024 IRC and IBC and ADA "
-    "Standards); state and local codes, amendments, and interpretations "
+    "model codes and standards (such as the 2021/2024 IRC and IBC, NEC, "
+    "and ADA Standards); state and local codes, amendments, and interpretations "
     "vary and always govern.",
     "Verify every quantity, dimension, material spec, and code requirement "
     "before building, ordering, bidding, or relying on any result. "
-    "Structural, electrical, mechanical, fire, egress, accessibility, and "
-    "life-safety questions must be confirmed by a qualified, licensed "
+    "Structural, electrical, mechanical, plumbing, soil/geotechnical, fire, "
+    "egress, accessibility, and life-safety questions must be confirmed by a qualified, licensed "
     "professional and the local building official.",
     "PROVIDED \"AS IS\" AND \"AS AVAILABLE,\" WITHOUT WARRANTIES OF ANY "
     "KIND, EXPRESS OR IMPLIED, INCLUDING IMPLIED WARRANTIES OF "
