@@ -50,6 +50,14 @@ python tools/build_web.py                  # dist/web: calc.quantisheet.com, exa
 python tools/build_web.py --app dist/app   # the phone apps' page; serve it with any static server
 ```
 
+## How it's worked out
+
+As of 0.6.5, these calculators show their steps ("Show your work") under the answer. The steps use the same numbers as the result.
+
+Concrete, Brick & Block, Roofing, Earthwork, Aggregate / Asphalt, Drywall, Paint, Tiles & Flooring, Framing & Lumber, Right Triangle, Rafter, Circles & Arcs, Fence, Deck, Pavers, Siding, Spacing, Lumber & Cut List, Stairs, Ramp (ADA), Egress, Retaining Wall, Rebar, Beam / Header, Column / Post, Footing Size, Metal Studs, Structural Steel, Electrical, Ductwork, Haul, Plaster & Stucco, Steel & Rebar Weight, Parking Lot.
+
+The Calculator keypad and the Unit Converter do not.
+
 ## How QuantiSheet uses it
 
 QuantiSheet pins a release in `requirements.txt` (`quanticalc @ git+https://github.com/Jondou6/quanticalc@vX.Y.Z`). Its `app/calculators.py`, `app/calculators_ui.py` and the other moved modules each replace themselves in `sys.modules` with the quanticalc module of the same name, so `from . import calculators` still works everywhere and gives the same module object. `app/calc_host.py` installs QuantiSheet as the host, which brings back its theme, From takeoff, Import Roof Report and Add to Estimate. To ship a calculator change to both apps, merge it here, tag a release, and bump the pin in QuantiSheet.
