@@ -161,16 +161,31 @@ COLOR_DIRS = ("quanticalc", "apps/web", "apps/site", "apps/desktop", "apps/windo
 COLOR_EXT = (".py", ".css", ".js", ".html", ".xml", ".svg", ".cs", ".json",
              ".desktop", ".yaml", ".webmanifest")
 HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+# the same colours written as rgb()/rgba() or hsl()/hsla() (Dec 29: a teal
+# focus glow, rgba(61,187,169,.25), slipped past the hex check)
+RGB = re.compile(r"rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})", re.I)
+HSL = re.compile(r"hsla?\(\s*(-?\d+(?:\.\d+)?)(?:deg)?\s*[, ]\s*(\d+(?:\.\d+)?)%\s*[, ]\s*(\d+(?:\.\d+)?)%", re.I)
+
+
+def _off_hls(hue_deg, light, sat):
+    return sat > 0.25 and 0.12 < light < 0.92 and 75 <= hue_deg % 360 <= 260
 
 
 def off_brand(hex_digits):
     """A colour in the green-to-blue range, saturated enough to read as a
     colour (greys and near-white or near-black pass)."""
-    import colorsys
     h = hex_digits if len(hex_digits) == 6 else "".join(c * 2 for c in hex_digits)
-    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
-    hue, light, sat = colorsys.rgb_to_hls(r, g, b)
-    return sat > 0.25 and 0.12 < light < 0.92 and 75 <= hue * 360 <= 260
+    return off_brand_rgb(*(int(h[i:i + 2], 16) for i in (0, 2, 4)))
+
+
+def off_brand_rgb(r, g, b):
+    import colorsys
+    hue, light, sat = colorsys.rgb_to_hls(min(r, 255) / 255, min(g, 255) / 255, min(b, 255) / 255)
+    return _off_hls(hue * 360, light, sat)
+
+
+def off_brand_hsl(h, s, l):
+    return _off_hls(float(h), float(l) / 100, float(s) / 100)
 
 
 def check_colors():
@@ -192,6 +207,14 @@ def check_colors():
                 for m in HEX.finditer(line):
                     if off_brand(m.group(1)):
                         hits.append(f"{rel}:{n}: #{m.group(1)} is blue, teal or green "
+                                    "(QuantiSheet red only)")
+                for m in RGB.finditer(line):
+                    if off_brand_rgb(*(int(x) for x in m.groups())):
+                        hits.append(f"{rel}:{n}: {m.group(0)}…) is blue, teal or green "
+                                    "(QuantiSheet red only)")
+                for m in HSL.finditer(line):
+                    if off_brand_hsl(*m.groups()):
+                        hits.append(f"{rel}:{n}: {m.group(0)}…) is blue, teal or green "
                                     "(QuantiSheet red only)")
     return hits
 
