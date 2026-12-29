@@ -154,12 +154,21 @@ def check_brand():
     return hits + check_colors()
 
 
-# Dec 29, Jon (via chief): QuantiSheet red everywhere - no blue, teal or
-# green - across the apps, the web app and the store builds.
-COLOR_DIRS = ("quanticalc", "apps/web", "apps/site", "apps/desktop", "apps/windows",
-              "tools", "apps/mobile/android/app/src/main/res", "snap")
+# Dec 29, Jon: the outside brand is QuantiSheet red - "red is fine on the
+# outside for icons", "the branding is for the outside. icons website etc" -
+# and the app inside keeps its green. So this checks only what people see
+# outside the app: icons and logos, Windows tiles and the installer, store
+# art and listings, the snap's desktop entry and the websites. The in-app
+# screens (apps/web, quanticalc/ui, the drawings) are not checked.
+COLOR_DIRS = ("assets", "apps/site", "tools/site_calculators", "snap",
+              "apps/windows/store", "apps/mobile/store",
+              "apps/mobile/android/app/src/main/res/drawable",
+              "apps/mobile/android/app/src/main/res/mipmap-anydpi-v26",
+              "apps/mobile/ios/App/App/Assets.xcassets",
+              "tools/windows_package.py", "apps/web/manifest.webmanifest",
+              "tools/example_page.py")
 COLOR_EXT = (".py", ".css", ".js", ".html", ".xml", ".svg", ".cs", ".json",
-             ".desktop", ".yaml", ".webmanifest")
+             ".desktop", ".yaml", ".webmanifest", ".md")
 HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 # the same colours written as rgb()/rgba() or hsl()/hsla() (Dec 29: a teal
 # focus glow, rgba(61,187,169,.25), slipped past the hex check)
@@ -194,7 +203,7 @@ def check_colors():
         base = ROOT / d
         if not base.exists():
             continue
-        for p in base.rglob("*"):
+        for p in ([base] if base.is_file() else base.rglob("*")):
             rel = p.relative_to(ROOT).as_posix()
             if (not p.is_file() or not rel.endswith(COLOR_EXT) or "node_modules" in rel
                     or "/www/" in rel or rel.startswith("tools/guardrails")):
@@ -207,15 +216,15 @@ def check_colors():
                 for m in HEX.finditer(line):
                     if off_brand(m.group(1)):
                         hits.append(f"{rel}:{n}: #{m.group(1)} is blue, teal or green "
-                                    "(QuantiSheet red only)")
+                                    "(the outside brand is QuantiSheet red)")
                 for m in RGB.finditer(line):
                     if off_brand_rgb(*(int(x) for x in m.groups())):
                         hits.append(f"{rel}:{n}: {m.group(0)}…) is blue, teal or green "
-                                    "(QuantiSheet red only)")
+                                    "(the outside brand is QuantiSheet red)")
                 for m in HSL.finditer(line):
                     if off_brand_hsl(*m.groups()):
                         hits.append(f"{rel}:{n}: {m.group(0)}…) is blue, teal or green "
-                                    "(QuantiSheet red only)")
+                                    "(the outside brand is QuantiSheet red)")
     return hits
 
 
