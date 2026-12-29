@@ -284,8 +284,8 @@ def diagram(p, fmt=None, colors=None):
     line; L and U stairs get a plan view beside it. fmt turns inches into
     the text shown (feet-inches by default)."""
     fmt = fmt or _fi
-    c = {"line": "#888", "step": "#2f9e44", "floor": "#999",
-         "text": "currentColor", "warn": "#e03131", "head": "#1c7ed6"}
+    c = {"line": "#888", "step": "#e5473d", "floor": "#999",
+         "text": "currentColor", "warn": "#f08c00", "head": "#f59f00"}
     c.update(colors or {})
     rise, riser, tread = p["rise"], p["riser"], p["tread"]
     land = p["landing_depth"]
@@ -401,7 +401,7 @@ def diagram(p, fmt=None, colors=None):
 def plan_view(p, fmt=None, colors=None):
     """A plan of an L or U stair: the flights' treads and the landing."""
     fmt = fmt or _fi
-    c = {"step": "#2f9e44", "line": "#888", "text": "currentColor"}
+    c = {"step": "#e5473d", "line": "#888", "text": "currentColor"}
     c.update(colors or {})
     w, tread, land = p["width"], p["tread"], p["landing_depth"]
     f1, f2 = p["flights"][0], p["flights"][-1]

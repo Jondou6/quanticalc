@@ -60,7 +60,7 @@
   overflow-wrap: anywhere;
 }
 .examples .big small { font-size: 0.42em; font-weight: 500; color: var(--muted); letter-spacing: 0; }
-.verdict { font-weight: 600; margin: 0 0 12px; color: #1f6d33; }
+.verdict { font-weight: 600; margin: 0 0 12px; color: #1b1c1f; }
 .is-over .verdict { color: var(--red); }
 .calc-note { font-size: 14px; color: var(--muted); margin: 14px 0 0; }
 

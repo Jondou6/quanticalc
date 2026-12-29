@@ -20,7 +20,7 @@ from quanticalc.ui import host
 
 
 class QuantiCalcHost(host.Host):
-    """QuantiCalc's look: QuantiSheet's dark theme, with bold, filled green
+    """QuantiCalc's look: QuantiSheet's dark theme, with bold, filled red
     buttons (the Quanti red stays in the icon)."""
 
     def tokens(self):
@@ -31,20 +31,20 @@ class QuantiCalcHost(host.Host):
 
     def extra_css(self, t):
         d = "QDialog#calcDialog "
-        green = (f"background:{t['accent']};color:{t['on_accent']};border:none;"
+        accent = (f"background:{t['accent']};color:{t['on_accent']};border:none;"
                  "border-radius:8px;font-weight:700;padding:8px 18px;"
                  "min-height:24px;")
-        return (f"{d}QDialogButtonBox QPushButton{{{green}}}"
+        return (f"{d}QDialogButtonBox QPushButton{{{accent}}}"
                 f"{d}QDialogButtonBox QPushButton:hover{{background:{t['accent2']}}}"
-                f"{d}QPushButton#calcAdd{{{green}}}"
-                f"{d}QPushButton#calcCopy{{{green}}}"
+                f"{d}QPushButton#calcAdd{{{accent}}}"
+                f"{d}QPushButton#calcCopy{{{accent}}}"
                 f"{d}QPushButton#calcBack{{background:{t['surface2']};"
                 f"color:{t['text']};border:1px solid {t['border2']};"
                 "border-radius:8px;font-weight:600;padding:8px 14px}"
                 f"{d}QPushButton#calcChip{{background:{t['surface2']};"
                 f"color:{t['text']};border:1px solid {t['border2']};"
                 "border-radius:14px;font-weight:600;padding:6px 14px}"
-                f"{d}QPushButton#calcChip:checked{{{green}border-radius:14px}}")
+                f"{d}QPushButton#calcChip:checked{{{accent}border-radius:14px}}")
 
 
 def dark_palette(app, t):

@@ -204,7 +204,7 @@ class StairsTab(_GeoTab):
         if marks:
             out += (f"<br><small style='color:gray'>Marks from the bottom: "
                     f"{marks}</small>")
-        sign = {True: "<span style='color:#2f9e44'>✓</span>",
+        sign = {True: "<b>✓</b>",
                 False: "<span style='color:#e03131'>✗</span>",
                 None: "<span style='color:gray'>•</span>"}
         out += ("<br><b>Code check</b><table>" + "".join(
@@ -959,7 +959,7 @@ class RampTab(_GeoTab):
               "each landing between runs"),
              ("", D(r["rail_lf"]) if r["rail_lf"] else "",
               "of handrail, both sides, with the 12\" extensions")])
-        sign = {True: "<span style='color:#2f9e44'>✓</span>",
+        sign = {True: "<b>✓</b>",
                 False: "<span style='color:#e03131'>✗</span>",
                 None: "<span style='color:gray'>•</span>"}
         out += ("<br><b>Code check</b><table>" + "".join(
@@ -1260,7 +1260,7 @@ class RetainingTab(_GeoTab):
         head = (f"{r['type_name']}: {self.L(r['length'] / 12)} × "
                 f"{self.D(r['exposed'])} above grade")
         out = self.mat(head, self._rows(r))
-        sign = {True: "<span style='color:#2f9e44'>✓</span>",
+        sign = {True: "<b>✓</b>",
                 False: "<span style='color:#e03131'>✗</span>",
                 None: "<span style='color:gray'>•</span>"}
         out += ("<br><b>Code check</b><table>" + "".join(

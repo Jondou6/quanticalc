@@ -151,6 +151,48 @@ def check_brand():
             hits.append(f"icon missing: {p}")
     if re.search(r"QuantiCalc \d+\.\d+\.\d+", read("apps/web/index.html")):
         hits.append("apps/web/index.html writes a version by hand; use __VERSION__")
+    return hits + check_colors()
+
+
+# Dec 29, Jon (via chief): QuantiSheet red everywhere - no blue, teal or
+# green - across the apps, the web app and the store builds.
+COLOR_DIRS = ("quanticalc", "apps/web", "apps/site", "apps/desktop", "apps/windows",
+              "tools", "apps/mobile/android/app/src/main/res", "snap")
+COLOR_EXT = (".py", ".css", ".js", ".html", ".xml", ".svg", ".cs", ".json",
+             ".desktop", ".yaml", ".webmanifest")
+HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+
+
+def off_brand(hex_digits):
+    """A colour in the green-to-blue range, saturated enough to read as a
+    colour (greys and near-white or near-black pass)."""
+    import colorsys
+    h = hex_digits if len(hex_digits) == 6 else "".join(c * 2 for c in hex_digits)
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    hue, light, sat = colorsys.rgb_to_hls(r, g, b)
+    return sat > 0.25 and 0.12 < light < 0.92 and 75 <= hue * 360 <= 260
+
+
+def check_colors():
+    hits = []
+    for d in COLOR_DIRS:
+        base = ROOT / d
+        if not base.exists():
+            continue
+        for p in base.rglob("*"):
+            rel = p.relative_to(ROOT).as_posix()
+            if (not p.is_file() or not rel.endswith(COLOR_EXT) or "node_modules" in rel
+                    or "/www/" in rel or rel.startswith("tools/guardrails")):
+                continue
+            try:
+                text = p.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue
+            for n, line in enumerate(text.splitlines(), 1):
+                for m in HEX.finditer(line):
+                    if off_brand(m.group(1)):
+                        hits.append(f"{rel}:{n}: #{m.group(1)} is blue, teal or green "
+                                    "(QuantiSheet red only)")
     return hits
 
 

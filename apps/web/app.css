@@ -1,9 +1,9 @@
 [hidden]{display:none!important}
 :root{color-scheme:dark;
-/* QuantiSheet's dark theme (theme.py DARK), with its tile green for the
-   buttons: filled, bold - and the Quanti red kept for the icon */
+/* QuantiSheet's dark theme (theme.py DARK), in QuantiSheet red
+   (Dec 29, Jon: red everywhere, no blue, teal or green): filled, bold buttons */
 --bg:#1b1c1f;--card:#232428;--card2:#2b2d32;--raised:#33353b;--line:#3a3c43;--line2:#4a4d55;
---text:#e8e9ec;--muted:#9a9da6;--acc:#0e6a60;--acc-hover:#14857a;--acc-text:#3dbba9;--soft:#173430;
+--text:#e8e9ec;--muted:#9a9da6;--acc:#c4302b;--acc-hover:#d9443a;--acc-text:#ff6b61;--soft:#3b1f1e;
 --danger:#f05252;--shadow:rgba(0,0,0,.45)}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -44,7 +44,7 @@ h1{margin:4px 0 2px;font-size:26px}
 .rows .num{display:flex;align-items:center;gap:6px}.rows .num span{color:var(--muted);white-space:nowrap}
 /* iPhone and iPad zoom the page in when a field under 16px gets the
    keyboard, and leave it zoomed after: every field stays at 16px or more */
-/* the bolder green buttons: filled, bold, easy to hit with a gloved thumb */
+/* the bolder red buttons: filled, bold, easy to hit with a gloved thumb */
 .rows button,.actions button,.tabs button{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.35)}
 .rows button:hover,.actions button:hover,.tabs button:hover{background:var(--acc-hover)}
 .tabs button{background:var(--card2);border:1px solid var(--line2);box-shadow:none;color:var(--text)}
@@ -70,7 +70,7 @@ h1{margin:4px 0 2px;font-size:26px}
 #about form{display:flex;justify-content:flex-end;margin-top:12px}
 #about .go{height:36px;padding:0 16px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
 
-/* the Calculator card: a dark keypad, numbers big, = in bold green */
+/* the Calculator card: a dark keypad, numbers big, = in bold red */
 .kbar{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px}
 .seg{display:inline-flex;border:1px solid var(--line2);border-radius:20px;padding:3px;gap:3px;background:var(--card)}
 .seg button{border:0;background:none;color:var(--muted);font:700 14px system-ui,sans-serif;padding:7px 14px;border-radius:16px;cursor:pointer}
