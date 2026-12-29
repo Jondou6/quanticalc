@@ -76,7 +76,7 @@ CI's `windows-store` job builds the shell, launches it (`QuantiCalc.exe --check`
 - `QuantiCalc-Windows-Store.msixbundle`: x64 and Arm64, unsigned, for Partner Center
 - `QuantiCalc-Windows-Tablet.zip`: unzip and run `QuantiCalc.exe` to test on a PC
 
-It install-tests the x64 package with a throwaway certificate and writes SHA-256 hashes. The package identity comes from the repository variables `MSIX_IDENTITY_NAME` and `MSIX_PUBLISHER` (from Partner Center). The Store listing (descriptions, age rating, logos, screenshots) is in `apps/windows/store`. `tools/windows_package.py` draws the tile images; `tools/windows_screenshots.js` takes the screenshots.
+It install-tests the x64 package with a throwaway certificate and writes SHA-256 hashes. The package identity comes from the repository variables `MSIX_IDENTITY_NAME` and `MSIX_PUBLISHER` (from Partner Center). The Store listing (descriptions, age rating, logos, screenshots) is in `apps/windows/store`. `tools/windows_package.py` draws the tile images; `tools/store_screenshots.js` takes the screenshots.
 
 ## Releasing the apps
 
