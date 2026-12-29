@@ -17,7 +17,7 @@ quanticalc-mcp = "quanticalc.mcp_server:main"
 
 [project.optional-dependencies]
 qt = ["PySide6>=6.6"]
-test = ["pytest>=8", "pytest-qt>=4.4", "PySide6>=6.6", "pillow>=10"]
+test = ["pytest>=8", "pytest-qt>=4.4", "PySide6>=6.6", "pillow>=10", "pyyaml>=6"]
 
 [tool.setuptools.package-data]
 "quanticalc.ui" = ["icon.png"]
