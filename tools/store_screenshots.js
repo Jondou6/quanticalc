@@ -1,5 +1,8 @@
+// Store screenshots of the app build: node tools/store_screenshots.js URL OUT_DIR [WIDTHxHEIGHT]
+// (Windows 1920x1080, Fire tablets 1920x1200). Needs puppeteer-core and Chrome.
 const puppeteer = require('puppeteer-core');
-const [,, base, out] = process.argv;
+const [,, base, out, size] = process.argv;
+const [W, H] = (size || '1920x1080').split('x').map(Number);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true,
@@ -22,24 +25,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await p.evaluate((t) => { const b = [...document.querySelectorAll('#chips button, .chips button')].find((x) => x.textContent.trim() === t); if (b) b.click(); }, t);
     await sleep(800);
   }
-  await open(1920, 1080);
-  await shot('01-home', 1920, 1080);
+  await open(W, H);
+  await shot('01-home', W, H);
   await card('Stairs'); await tab('Stairs');
-  await shot('02-stairs', 1920, 1080);
+  await shot('02-stairs', W, H);
   await card === null;
   await p.evaluate(() => document.querySelector('.back') && document.querySelector('.back').click()); await sleep(500);
   await card('Ramps');
   await p.evaluate(() => window.scrollTo(0, 0));
-  await shot('03-ramp', 1920, 1080);
+  await shot('03-ramp', W, H);
   await p.evaluate(() => document.querySelector('.back') && document.querySelector('.back').click()); await sleep(500);
   await card('Calculator');
   await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Feet-Inch'); if (b) b.click(); });
   await sleep(500);
   await p.keyboard.type(`12'6"+3'4"`, { delay: 60 });
   await p.keyboard.press('Enter');
-  await shot('04-feet-inch', 1920, 1080);
-  await open(1080, 1920);
+  await shot('04-feet-inch', W, H);
+  await open(H, W);
   await card('Retaining');
-  await shot('05-retaining-portrait', 1080, 1920);
+  await shot('05-retaining-portrait', H, W);
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

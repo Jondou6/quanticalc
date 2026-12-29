@@ -76,3 +76,20 @@ def test_web_app_knows_the_windows_shell():
     cs = open(os.path.join(ROOT, "apps", "windows", "MainForm.cs"), encoding="utf-8").read()
     assert "qcReady" in cs and "https://quanticalc.example/" in cs
     assert "AreDevToolsEnabled = checkLog != null" in cs
+
+
+def test_amazon_fire_listing_is_ready():
+    from PIL import Image
+    from quanticalc.engine import disclaimer
+    d = os.path.join(ROOT, "apps", "mobile", "store", "amazon")
+    for f, size in (("icon-512.png", (512, 512)), ("icon-114.png", (114, 114)),
+                    ("promo-1024x500.png", (1024, 500))):
+        with Image.open(os.path.join(d, f)) as im:
+            assert im.size == size, f
+    shots = sorted(os.listdir(os.path.join(d, "screenshots")))
+    assert 3 <= len(shots) <= 10
+    for s in shots:
+        with Image.open(os.path.join(d, "screenshots", s)) as im:
+            assert im.size in ((1920, 1200), (1200, 1920)), s
+    text = open(os.path.join(d, "listing.md"), encoding="utf-8").read()
+    assert disclaimer.SHORT in text and "Fire tablets" in text
