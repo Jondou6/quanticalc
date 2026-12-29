@@ -297,6 +297,9 @@ jobs:
           sudo snap install --dangerous "${{ steps.build.outputs.snap }}"
           snap info --verbose quanticalc | head -20 || true
           QT_QPA_PLATFORM=offscreen timeout 180 quanticalc --check
+          # and on a real (virtual) X11 display: the xcb plugin's libraries
+          sudo apt-get install -y xvfb
+          QT_QPA_PLATFORM=xcb timeout 180 xvfb-run -a quanticalc --check
           sudo snap remove quanticalc
       - name: Name it and SHA-256
         run: |

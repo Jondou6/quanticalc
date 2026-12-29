@@ -26,6 +26,8 @@ description: |
   use at your own risk.
 license: AGPL-3.0-or-later
 website: https://quantisuite.com/quanticalc/
+contact: https://quantisuite.com/quanticalc/
+issues: https://github.com/Jondou6/quanticalc/issues
 source-code: https://github.com/Jondou6/quanticalc
 icon: snap/gui/quanticalc.png
 base: core22
@@ -57,11 +59,14 @@ parts:
     source: dist
     stage:
       - -VERSION
+      # the GPU library comes from the GNOME extension's graphics content
+      - -QuantiCalc/_internal/libgbm.so.1
     override-build: |
       craftctl default
       craftctl set version="$(cat "$CRAFT_PART_SRC/VERSION")"
     # what Qt's xcb platform plugin loads that the GNOME extension and
-    # PyInstaller's bundle don't already carry
+    # PyInstaller's bundle don't already carry (EGL and GBM come from the
+    # extension's graphics content)
     stage-packages:
       - libxcb-cursor0
       - libxcb-icccm4
@@ -69,8 +74,7 @@ parts:
       - libxcb-keysyms1
       - libxcb-render-util0
       - libxcb-shape0
-      - libxcb-xinerama0
+      - libxcb-util1
       - libxcb-xkb1
       - libxkbcommon-x11-0
-      - libegl1
       - libdbus-1-3
