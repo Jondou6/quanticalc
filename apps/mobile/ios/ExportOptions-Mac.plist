@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Mac App Store package (Mac Catalyst). The app is signed with Apple
+     Distribution and the installer package with Mac Installer Distribution. -->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>signingStyle</key>
+	<string>manual</string>
+	<key>teamID</key>
+	<string>U92FU2PF24</string>
+	<key>signingCertificate</key>
+	<string>Apple Distribution</string>
+	<key>installerSigningCertificate</key>
+	<string>Mac Installer Distribution</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>com.quantisheet.QuantiCalc</key>
+		<string>QuantiCalc Mac App Store</string>
+	</dict>
+</dict>
+</plist>

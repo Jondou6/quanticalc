@@ -483,6 +483,110 @@ jobs:
             apps/mobile/QuantiCalc-iOS-Simulator.zip
           if-no-files-found: ignore
 
+  mac-catalyst:
+    # QuantiCalc on the Mac App Store (Dec 29): the iOS app built for Mac
+    # Catalyst, the same touch-first screens in a sandboxed Mac app with the
+    # iOS bundle ID (one App Store record, universal purchase). Unsigned
+    # until the Mac Installer Distribution certificate and the "QuantiCalc
+    # Mac App Store" profile are set; then a tag uploads it to App Store
+    # Connect, as the iOS job does.
+    needs: test
+    runs-on: xcode-27
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      MAC_SIGN: ${{ secrets.IOS_DIST_CERT_P12_BASE64 != '' && secrets.MAC_INSTALLER_CERT_P12_BASE64 != '' && secrets.MAC_CATALYST_PROFILE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: pyodide-0.29.5
+      - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: python3 ../../tools/build_web.py --app www
+      - run: npx cap sync ios
+
+      - name: Build for Mac Catalyst (unsigned)
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build
+          ls build/Build/Products/
+      - name: It opens and shows the calculators (a screenshot of the window)
+        working-directory: apps/mobile/ios/App
+        run: |
+          APP=$(ls -d build/Build/Products/Release-maccatalyst/*.app | head -1)
+          codesign --force --deep --sign - --entitlements App/App-Catalyst.entitlements "$APP"
+          open "$APP"
+          sleep 45
+          pgrep -fl "$APP/Contents/MacOS" || { echo "::error::the app isn't running"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/shot"
+          screencapture -x "$RUNNER_TEMP/shot/mac-catalyst.png" || true
+          pkill -f "$APP/Contents/MacOS" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-catalyst-screenshot
+          retention-days: 3
+          path: ${{ runner.temp }}/shot/mac-catalyst.png
+          if-no-files-found: ignore
+
+      - name: The Apple Distribution and Mac Installer certificates and the Mac App Store profile
+        if: env.MAC_SIGN == 'true'
+        env:
+          P12: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          INST: ${{ secrets.MAC_INSTALLER_CERT_P12_BASE64 }}
+          INST_PASSWORD: ${{ secrets.MAC_INSTALLER_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.MAC_CATALYST_PROFILE_BASE64 }}
+        run: |
+          KC="$RUNNER_TEMP/sign.keychain-db"; KCP="$(uuidgen)"
+          security create-keychain -p "$KCP" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCP" "$KC"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          echo "$INST" | base64 --decode > "$RUNNER_TEMP/inst.p12"
+          security import "$RUNNER_TEMP/dist.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security import "$RUNNER_TEMP/inst.p12" -P "$INST_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCP" "$KC" >/dev/null
+          security list-keychain -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/inst.p12"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$PROFILE" | base64 --decode > "$RUNNER_TEMP/qc.provisionprofile"
+          UUID=$(security cms -D -i "$RUNNER_TEMP/qc.provisionprofile" | plutil -extract UUID raw -)
+          cp "$RUNNER_TEMP/qc.provisionprofile" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.provisionprofile"
+          echo "profile $UUID"
+      - name: Archive and export the Mac App Store package
+        if: env.MAC_SIGN == 'true'
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' -archivePath "$RUNNER_TEMP/QuantiCalc-Mac.xcarchive" \
+            MARKETING_VERSION="$QC_VERSION_NAME" CURRENT_PROJECT_VERSION="${{ github.run_number }}" archive
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/QuantiCalc-Mac.xcarchive" \
+            -exportOptionsPlist ../ExportOptions-Mac.plist -exportPath "$RUNNER_TEMP/export-mac"
+          cp "$RUNNER_TEMP"/export-mac/*.pkg ../../QuantiCalc-MacAppStore.pkg
+      - name: Upload to App Store Connect (tags only)
+        if: env.MAC_SIGN == 'true' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          echo "$ASC_KEY_P8" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          xcrun altool --upload-app -f QuantiCalc-MacAppStore.pkg -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          rm "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+
   release:
     # The draft doesn't wait on iOS (Dec 23): GitHub sometimes can't start an
     # xcode-27 runner and cancels the job after 15 minutes, which used to skip
