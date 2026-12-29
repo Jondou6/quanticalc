@@ -93,3 +93,21 @@ def test_amazon_fire_listing_is_ready():
             assert im.size in ((1920, 1200), (1200, 1920)), s
     text = open(os.path.join(d, "listing.md"), encoding="utf-8").read()
     assert disclaimer.SHORT in text and "Fire tablets" in text
+
+
+def test_snap():
+    """The Snap Store package (Dec 29): snap/snapcraft.yaml."""
+    import yaml
+    from PIL import Image
+    y = yaml.safe_load(open(os.path.join(ROOT, "snap", "snapcraft.yaml"), encoding="utf-8"))
+    assert y["name"] == "quanticalc" and y["confinement"] == "strict" and y["base"] == "core22"
+    assert len(y["summary"]) <= 78 and "use at your own risk" in y["description"]
+    assert y["license"] == "AGPL-3.0-or-later"
+    app = y["apps"]["quanticalc"]
+    assert app["command"] == "QuantiCalc/QuantiCalc" and "gnome" in app["extensions"]
+    assert {"x11", "wayland", "opengl"} <= set(app["plugs"])
+    assert "network" not in app["plugs"]                      # offline
+    with Image.open(os.path.join(ROOT, "snap", "gui", "quanticalc.png")) as im:
+        assert im.size == (512, 512)
+    desk = open(os.path.join(ROOT, "snap", "gui", "quanticalc.desktop"), encoding="utf-8").read()
+    assert "Icon=${SNAP}/meta/gui/quanticalc.png" in desk and "Exec=quanticalc" in desk

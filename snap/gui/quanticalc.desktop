@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=QuantiCalc
+GenericName=Construction Calculators
+Comment=Concrete, block, framing, stairs, ramps and more, offline
+Exec=quanticalc
+Icon=${SNAP}/meta/gui/quanticalc.png
+Terminal=false
+Categories=Office;Calculator;Utility;
+Keywords=construction;concrete;calculator;feet;inch;stairs;rebar;
+StartupWMClass=QuantiCalc

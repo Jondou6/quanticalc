@@ -1,0 +1,76 @@
+# QuantiCalc on the Snap Store (Dec 29, Jon: every store possible). The snap
+# wraps the Linux desktop app that CI builds with PyInstaller on Ubuntu
+# 22.04 (dist/QuantiCalc), which has the same calculators as the phones.
+# Built by the "snap" job in .github/workflows/ci.yml; the job writes
+# dist/VERSION from quanticalc/__init__.py before snapcraft runs.
+name: quanticalc
+title: QuantiCalc
+summary: Construction calculators that work offline
+description: |
+  QuantiCalc puts the construction calculators from QuantiSheet on your
+  Linux desktop. Pick a calculator, type your numbers, and the answer
+  appears as you type, with the steps that got there.
+
+  Concrete, brick and block, rebar and steel, plaster, tile, paint, drywall,
+  roofing, siding, earthwork and haul, aggregate, pavers and parking,
+  framing and lumber, cut lists, spacing, fence and deck, stairs to the IRC
+  or IBC, ADA ramps, egress, retaining walls, beams, columns, footings,
+  metal studs, voltage drop, ductwork, triangles, rafters, circles and arcs,
+  a feet-inch-fraction calculator, a unit converter and date and time.
+
+  Works offline. No account, no ads, no tracking. Imperial or metric.
+
+  Estimates only - not engineering, code-compliance, or construction
+  drawings. Verify every result against local codes, plans, and field
+  conditions before you build, order, or bid. Calculations can be wrong;
+  use at your own risk.
+license: AGPL-3.0-or-later
+website: https://quantisuite.com/quanticalc/
+source-code: https://github.com/Jondou6/quanticalc
+icon: snap/gui/quanticalc.png
+base: core22
+grade: stable
+confinement: strict
+adopt-info: quanticalc
+architectures:
+  - build-on: amd64
+
+apps:
+  quanticalc:
+    command: QuantiCalc/QuantiCalc
+    desktop: meta/gui/quanticalc.desktop
+    # the GNOME extension brings the graphics drivers, fonts and themes the
+    # bundled Qt draws with
+    extensions: [gnome]
+    plugs:
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+      - opengl
+      - home          # open and save files the person picks
+      - cups          # Print
+
+parts:
+  quanticalc:
+    plugin: dump
+    source: dist
+    stage:
+      - -VERSION
+    override-build: |
+      craftctl default
+      craftctl set version="$(cat "$CRAFT_PART_SRC/VERSION")"
+    # what Qt's xcb platform plugin loads that the GNOME extension and
+    # PyInstaller's bundle don't already carry
+    stage-packages:
+      - libxcb-cursor0
+      - libxcb-icccm4
+      - libxcb-image0
+      - libxcb-keysyms1
+      - libxcb-render-util0
+      - libxcb-shape0
+      - libxcb-xinerama0
+      - libxcb-xkb1
+      - libxkbcommon-x11-0
+      - libegl1
+      - libdbus-1-3

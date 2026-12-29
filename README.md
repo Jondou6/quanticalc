@@ -78,6 +78,10 @@ CI's `windows-store` job builds the shell, launches it (`QuantiCalc.exe --check`
 
 It install-tests the x64 package with a throwaway certificate and writes SHA-256 hashes. The package identity comes from the repository variables `MSIX_IDENTITY_NAME` and `MSIX_PUBLISHER` (from Partner Center). The Store listing (descriptions, age rating, logos, screenshots) is in `apps/windows/store`. `tools/windows_package.py` draws the tile images; `tools/store_screenshots.js` takes the screenshots.
 
+## QuantiCalc on the Snap Store (Linux)
+
+`snap/snapcraft.yaml` packages the Linux desktop app (PyInstaller on Ubuntu 22.04) as a strictly confined snap on core22 with the GNOME extension. It's offline: no network plug. CI's `snap` job builds it, installs it, runs `quanticalc --check` from the installed snap, and puts `QuantiCalc-Linux.snap` and its SHA-256 on the draft release. If a `SNAPCRAFT_STORE_CREDENTIALS` secret is set, a tag also pushes it to the `edge` channel. The snap name `quanticalc` must be registered on snapcraft.io first.
+
 ## Releasing the apps
 
 People get the apps after they sign up, from Calculators in QuantiOps, which reads them from private storage. This repository is public, so the built apps are never published here.
