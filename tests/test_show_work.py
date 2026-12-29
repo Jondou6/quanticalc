@@ -31,7 +31,8 @@ def test_work_under_the_answers(qapp):
 
 def test_tabs_without_work_show_nothing(qapp):
     from quanticalc.ui import calculators_ui as cu
-    t = cu.HaulTab()
+    from quanticalc.ui import tradecalc_ui as tu
+    t = tu.ConverterTab()
     assert t.work_lines() == [] and t.work_html() == ""
 
 
@@ -43,7 +44,10 @@ def test_every_estimating_calculator_shows_work(qapp):
             "Framing && Lumber", "Right Triangle", "Rafter", "Circles && Arcs",
             "Fence", "Deck", "Pavers", "Siding", "Spacing",
             "Lumber && Cut List", "Stairs", "Ramp (ADA)", "Egress",
-            "Retaining Wall"}
+            "Retaining Wall", "Rebar", "Beam / Header", "Column / Post",
+            "Footing Size", "Metal Studs", "Structural Steel", "Electrical",
+            "Ductwork", "Haul", "Plaster && Stucco", "Steel && Rebar Weight",
+            "Parking Lot"}
     seen = set()
     for i in range(d.tabs.count()):
         d.tabs.setCurrentIndex(i)
@@ -65,3 +69,13 @@ def test_numbers_read_right(qapp):
     assert (_n(1480, 0), _n(2.30), _n(0.5), _n(1234.5, 1)) == ("1,480", "2.3", "0.5", "1,234.5")
     t = cu.DrywallTab()
     assert ("Tape: 4,000 ÷ 1,000 × 370 LF = 1,480 LF", "") in t.work()
+
+
+def test_structural_and_mep_steps(qapp):
+    from quanticalc.ui import calculators_ui as cu, geocalc_ui  # noqa: F401
+    b = cu.BeamTab()
+    assert ("Moment: w × L² ÷ 8 = 200 × 10² ÷ 8 = 2,500 ft-lb at midspan", "") in b.work()
+    f = cu.FootingTab()
+    assert f.work()[1][0].endswith("= 3' 4\"")
+    e = cu.ElectricalTab()
+    assert e.work()[0][0].endswith("= 7.9 V") and e.work()[0][1] == "NEC Ch. 9 Table 8"

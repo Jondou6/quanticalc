@@ -14,6 +14,11 @@ def _n(x, d=2):
     return s or "0"
 
 
+def _ft(feet):
+    from ..engine import ftin
+    return ftin.feet_inches(feet * 12)
+
+
 def masonry(self):
     r = self.result()
     w = self.waste.value()
@@ -372,6 +377,249 @@ MAP = {
     "DeckTab": deck, "PaversTab": pavers, "SidingTab": siding,
     "SpacingTab": spacing, "LumberTab": lumber,
 }
+
+
+# ---- Dec 29: the rest of the calculators -----------------------------------
+def rebar(self):
+    r = self.result()
+    from ..engine import structcalc as sc
+    bar = self.bar.currentData()
+    lbft = sc.BARS[int(bar)][1]
+    m = self.mode.currentData()
+    steps = []
+    if m == "grid":
+        c = self.cover.value()
+        steps.append((f"Bars: across the slab less {_n(c)}\" cover each side, "
+                      f"÷ {_n(self.spacing.value())}\" spacing, + 1"
+                      + (", both ways" if self.each_way.currentIndex() == 0
+                         else "") + f" = {r['bars']}", ""))
+    elif m == "area":
+        steps.append((f"Bars: {_n(self.area.value())} SF at "
+                      f"{_n(self.spacing.value())}\" spacing = {r['bars']}", ""))
+    else:
+        steps.append((f"Bars: {r['bars']} runs", ""))
+    if r["laps"]:
+        steps.append((f"Laps: a bar longer than {_n(self.stock.value())}' "
+                      f"stock is spliced, {_n(self.lap.value())} bar "
+                      f"diameters a lap = {r['laps']} laps", "ACI 318 / plans"))
+    steps += [(f"Length: {_n(r['lf'], 1)} LF with laps", ""),
+              (f"Weight: {_n(r['lf'], 1)} LF × {lbft} lb/ft (#{bar}) = "
+               f"{_n(r['lb'], 1)} lb, + {_n(self.waste.value())}% = "
+               f"{_n(r['lb_with_waste'], 1)} lb ({_n(r['tons'], 3)} tons)",
+               "ASTM A615"),
+              (f"Sticks: {_n(r['lf'], 1)} LF + waste ÷ "
+               f"{_n(self.stock.value())}' = {r['sticks']}, rounded up", "")]
+    return steps
+
+
+def beam(self):
+    r = self.result()
+    sec, rect = self.section()
+    L, w, P = self.span.value(), self.w.value(), self.p.value()
+    a = self.a.value() if P else L / 2
+    steps = [(f"Reactions: w × L ÷ 2 + P × (distance to the other end) ÷ L = "
+              f"{_n(r['R1'], 0)} lb and {_n(r['R2'], 0)} lb", "Statics")]
+    if w and not P:
+        steps.append((f"Moment: w × L² ÷ 8 = {_n(w)} × {_n(L)}² ÷ 8 = "
+                      f"{_n(r['Mmax'], 0)} ft-lb at midspan", ""))
+    else:
+        steps.append((f"Moment: R1 × x − w × x² ÷ 2 − P past {_n(a)}', "
+                      f"largest = {_n(r['Mmax'], 0)} ft-lb at "
+                      f"{_n(r['x_Mmax'], 2)}'", ""))
+    if "fb" in r:
+        steps.append((f"Bending: fb = M × 12 ÷ S = {_n(r['Mmax'], 0)} × 12 ÷ "
+                      f"{_n(sec['S'], 2)} in³ = {_n(r['fb'], 0)} psi (allowed "
+                      f"{_n(self.Fb.value(), 0)})", "NDS 3.3"))
+    if "fv" in r:
+        k = "1.5 × " if rect else ""
+        steps.append((f"Shear: fv = {k}V ÷ A = {k}{_n(r['Vmax'], 0)} ÷ "
+                      f"{_n(sec['A'], 2)} in² = {_n(r['fv'], 0)} psi (allowed "
+                      f"{_n(self.Fv.value(), 0)})", "NDS 3.4"))
+    if "defl_in" in r:
+        steps.append((f"Deflection: 5wL⁴ ÷ 384EI (+ the point load's) = "
+                      f"{_n(r['defl_in'], 3)}\" against L ÷ "
+                      f"{_n(self.limit.value(), 0)} = "
+                      f"{_n(r['allow_defl_in'], 3)}\"", "IBC Table 1604.3"))
+    return steps
+
+
+def column(self):
+    r = self.result()
+    if self.kind.currentData() != "wood":
+        return [(f"Allowed load: from KL ÷ r and Fy by "
+                 f"{self.method.currentText()}", "AISC 360 Chapter E")]
+    return [(f"Slenderness: K × height × 12 ÷ least side = "
+             f"{_n(r['le_d'], 1)}" + (" (50 most)" if r["slender_ok"] else
+                                     " - over 50"), "NDS 3.7.1.4"),
+            (f"Buckling: FcE = 0.822 × Emin ÷ (le/d)² = {_n(r['FcE'], 0)} psi",
+             "NDS 3.7.1"),
+            (f"Column factor: Cp from FcE ÷ Fc (c = 0.8) = {_n(r['Cp'], 3)}",
+             "NDS 3.7.1"),
+            (f"Allowed load: Fc × Cp × area = {_n(self.Fc.value(), 0)} × "
+             f"{_n(r['Cp'], 3)} × {_n(r['A'], 2)} in² = "
+             f"{_n(r['P_allow_lb'], 0)} lb", "")]
+
+
+def footing(self):
+    r = self.result()
+    from ..engine import structcalc as sc
+    t = self.thick.value()
+    net = self.soil.value() - sc.CONCRETE_PCF * t / 12
+    steps = [(f"Soil left after the footing's own weight: "
+              f"{_n(self.soil.value(), 0)} psf − 150 pcf × {_n(t)}\" ÷ 12 = "
+              f"{_n(net, 0)} psf", "IBC Table 1806.2")]
+    if "side_ft" in r:
+        steps += [(f"Side: √({_n(self.load.value(), 0)} lb ÷ {_n(net, 0)} psf)"
+                   f" = {_n(math.sqrt(self.load.value() / net), 3)}', rounded "
+                   f"up to {_n(self.round.value())}\" = "
+                   f"{_ft(r['side_ft'])}", ""),
+                  (f"Bearing: load ÷ area + footing weight = "
+                   f"{_n(r['bearing_psf'], 0)} psf", ""),
+                  (f"Concrete: side² × thickness ÷ 27 = {_n(r['cy'], 2)} CY", "")]
+    else:
+        steps += [(f"Width: {_n(self.load.value(), 0)} plf ÷ {_n(net, 0)} psf, "
+                   f"rounded up = {_ft(r['width_ft'])}", ""),
+                  (f"Concrete per 100 LF: width × thickness × 100 ÷ 27 = "
+                   f"{_n(r['cy'], 2)} CY", "")]
+    return steps
+
+
+def metal_studs(self):
+    r = self.result()
+    if self.kind.currentData() == "wall":
+        L, s = self.length.value(), self.spacing.currentData()
+        return [(f"Studs: {_n(L)} ft × 12 ÷ {s}\" rounded up + 1, + openings "
+                 f"and corners, + {_n(self.waste.value())}% = {r['studs']}", ""),
+                (f"Track: top and bottom, 2 × {_n(L)} ft + waste = "
+                 f"{_n(r['track_lf'], 1)} LF = {r['track_pieces']} × 10' pieces",
+                 ""),
+                (f"Bridging: {r['bridging_rows']} row(s) (one every "
+                 f"{_n(self.bridging.value())}' of height) × the wall = "
+                 f"{_n(r['bridging_lf'], 1)} LF", ""),
+                (f"Weight: each member's length × its lb/ft from the S-T-U-F "
+                 f"designation = {_n(r['lb'], 0)} lb", "AISI S201")]
+    return [(f"Joists: width ÷ spacing + 1, + waste = {r.get('joists', 0)}", "")]
+
+
+def steel(self):
+    r = self.result()
+    return [("Each line: count × length × the shape's lb/ft (AISC Manual "
+             "Table 1)", "AISC Manual"),
+            (f"Total: {_n(r['lb'], 0)} lb, + {_n(self.extra.value())}% for "
+             f"connections = {_n(r['lb_with_extra'], 0)} lb = "
+             f"{_n(r['tons'], 3)} tons", "")]
+
+
+def electrical(self):
+    r = self.result()
+    if self.kind.currentData() != "vd":
+        return []
+    from ..engine import mepcalc as mep
+    size, metal = self.size.currentData(), self.metal.currentData()
+    k = mep.K[mep._metal(metal)]
+    ph = "2" if str(self.phase.currentData()) in ("1", "single") else "√3"
+    sets = self.sets.value()
+    return [(f"Voltage drop: {ph} × K × amps × length ÷ circular mils = {ph} × "
+             f"{k} × {_n(self.amps.value())} A × {_n(self.length.value())} ft ÷ "
+             f"{mep.CMIL[str(size)]:,}" + (f" × {sets} sets" if sets > 1 else "")
+             + f" = {_n(r['volts'], 2)} V", "NEC Ch. 9 Table 8"),
+            (f"Percent: {_n(r['volts'], 2)} ÷ {self.volts.currentData()} V = "
+             f"{_n(r['pct'], 2)}% (3% branch, 5% in all recommended)",
+             "NEC 210.19(A) Note"),
+            (f"Ampacity: {size} {metal} at the {r['temp_c']}°C column = "
+             f"{r['ampacity']} A", "NEC 310.16")]
+
+
+def duct(self):
+    r = self.result()
+    shape = self.shape.currentData()
+    per = ("π × diameter ÷ 12" if shape == "round"
+           else "2 × (width + height) ÷ 12")
+    return [(f"Perimeter: {per} = {_n(r['perimeter_ft'], 3)} ft", ""),
+            (f"Sheet metal: {_n(r['perimeter_ft'], 3)} × "
+             f"{_n(self.length.value())} ft + {_n(self.seams.value())}% seams "
+             f"= {_n(r['sf'], 0)} SF", ""),
+            (f"Gauge {r['gauge']} for the largest side, {_n(r['lb_sf'], 3)} "
+             f"lb/SF: {_n(r['sf'], 0)} × {_n(r['lb_sf'], 3)} = "
+             f"{_n(r['lb'], 0)} lb", "SMACNA"),
+            (f"Joints: {_n(self.length.value())} ft ÷ "
+             f"{_n(self.joint.value())}' = {r['joints']}", "")]
+
+
+def plaster(self):
+    r = self.result()
+    from ..engine import tradecalc as tc
+    c, sa = tc.parse_mix(self.mix.text())
+    return [(f"Wet volume: {_n(r['area_sf'])} SF × {_n(self.val('thick'), 3)}\" "
+             f"÷ 12 + {_n(self.waste.value())}% = {_n(r['wet_cf'], 1)} cu ft",
+             ""),
+            (f"Dry volume: × {tc.PLASTER_DRY_FACTOR} (dry mix fills voids) = "
+             f"{_n(r['dry_cf'], 1)} cu ft", ""),
+            (f"Cement: {_n(r['dry_cf'], 1)} × {_n(c)} ÷ {_n(c + sa)} parts = "
+             f"{_n(r['dry_cf'] * c / (c + sa), 2)} cu ft = {r['cement_bags']} "
+             f"bags, rounded up", ""),
+            (f"Sand: {_n(r['dry_cf'], 1)} × {_n(sa)} ÷ {_n(c + sa)} ÷ 27 = "
+             f"{_n(r['sand_cy'], 2)} CY ({_n(r['sand_tons'], 2)} tons)", "")]
+
+
+def steel_weight(self):
+    r = self.result()
+    if self.kind.currentData() == "plate":
+        return [(f"Plate: thickness × width ÷ 144 × 490 lb/cu ft = "
+                 f"{_n(r['lb_ft'], 3)} lb/ft (40.8 lb per SF per inch)", ""),
+                (f"{_n(r['lb_ft'], 3)} lb/ft × {_n(self.val('length'))} ft × "
+                 f"{self.count.value()} = {_n(r['lb'], 1)} lb", "")]
+    from ..engine import structcalc as sc
+    bar = self.bar.currentData()
+    return [(f"#{bar} bar: {sc.BARS[int(bar)][1]} lb/ft", "ASTM A615"),
+            (f"{_n(self.val('length'))} ft × {self.count.value()} × "
+             f"{sc.BARS[int(bar)][1]} = {_n(r['lb'], 1)} lb", "")]
+
+
+def parking(self):
+    r = self.result()
+    a = self.val("area")
+    steps = [(f"Sealcoat: {_n(a)} SF × {r['coats']} coats ÷ "
+              f"{_n(self.cover.value())} SF/gal = {r['seal_gal']} gal, rounded "
+              f"up ({r['seal_drums']} drums or {r['seal_pails']} pails)", "")]
+    if r["lines"]:
+        steps += [(f"Stall lines: {self.stalls.value()} stalls + "
+                   f"{self.prows.value()} row end(s) = {r['lines']} lines", ""),
+                  (f"Striping: {r['lines']} × {self.D(self.inches('sline'))} + "
+                   f"extra = {_n(r['stripe_lf'], 0)} LF ÷ "
+                   f"{_n(self.paint.value(), 0)} LF/gal = "
+                   f"{_n(r['paint_exact'], 2)}, rounded up = {r['paint_gal']} gal",
+                   "")]
+    if r["filler_lb"]:
+        steps.append((f"Crack filler: length × width × depth × 69 lb/cu ft = "
+                      f"{_n(r['filler_lb'], 1)} lb = {r['filler_boxes']} × 30 lb "
+                      "boxes", ""))
+    return steps
+
+
+def haul(self):
+    r = self.result()
+    return [(f"Loose volume: bank CY × the swell = {_n(float(r['loose_cy']), 0)} "
+             "CY", ""),
+            (f"Cycle: load + haul + dump + return = "
+             f"{_n(float(r['cycle_min']), 1)} min", ""),
+            (f"One truck: its CY ÷ cycle × 60 × efficiency = "
+             f"{_n(float(r['truck_cyhr']), 1)} CY/hr", ""),
+            (f"Trucks to keep the loader busy: {r['trucks_needed']}; "
+             f"using {r['trucks']}", ""),
+            (f"Hours: {_n(float(r['loose_cy']), 0)} ÷ ({r['trucks']} × "
+             f"{_n(float(r['truck_cyhr']), 1)}) = {_n(float(r['hours']), 1)}",
+             ""),
+            (f"Cost: hours × rates = ${float(r['cost']):,.2f}, "
+             f"${float(r['per_bank_cy']):,.2f} a bank CY", "")]
+
+
+MAP.update({
+    "RebarTab": rebar, "BeamTab": beam, "ColumnTab": column,
+    "FootingTab": footing, "MetalStudTab": metal_studs, "SteelTab": steel,
+    "ElectricalTab": electrical, "DuctTab": duct, "PlasterTab": plaster,
+    "SteelWeightTab": steel_weight, "ParkingTab": parking, "HaulTab": haul,
+})
 
 
 def install():
