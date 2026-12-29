@@ -88,7 +88,9 @@ def build_site(out):
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(page())
     with open(os.path.join(out, "_headers"), "w", encoding="utf-8") as f:
-        f.write("/sw.js\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n")
+        f.write("/sw.js\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n"
+                "/robots.txt\n  Content-Type: text/plain; charset=utf-8\n"
+                "/sitemap.xml\n  Content-Type: application/xml; charset=utf-8\n")
     print(f"QuantiCalc {__version__} examples site: {out}")
 
 

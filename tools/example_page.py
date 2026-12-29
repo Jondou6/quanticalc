@@ -14,6 +14,11 @@ from quanticalc.ui import webcalc
 SOFTWARE = "https://quantisheet.com/#platforms"
 SIGN_UP = "https://quantiops.com/app/?signup#calculators"
 TITLE = "QuantiCalc: construction calculator examples"
+URL = "https://calc.quantisheet.com/"
+# no QuantiCalc share image yet: QuantiSheet's (chief, Dec 28 SEO notes)
+SHARE_IMAGE = "https://quantisheet.com/og-preview.png"
+SHARE_DESC = ("Worked examples from QuantiSheet's construction calculators: concrete, brick and block, rebar, roofing, "
+              "drywall, paint, earthwork, framing and more.")
 DESC = ("Worked examples from QuantiSheet's construction calculators: concrete, brick and block, rebar, roofing, "
         "drywall, paint, earthwork, framing and more. Sign up to run your own numbers.")
 
@@ -94,6 +99,14 @@ def page():
                   f"<span><b>{e(title)}</b><small>{e(sub)}</small></span></a>")
         parts += (f'\n  <section class="one" id="{c["key"]}"><a class="all" href="#home">&#8249; All calculators</a>'
                   f"<h2>{e(title)}</h2>{card_example(c, st['tabs'])}{get_block()}</section>")
+    import json
+    LD = json.dumps({
+        "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "QuantiCalc", "url": URL,
+        "applicationCategory": "BusinessApplication", "operatingSystem": "Web, Windows, Android, iOS",
+        "description": ("Construction calculator examples: concrete, brick and block, rebar, roofing, drywall, "
+                        "paint, earthwork, framing and more."),
+        "publisher": {"@type": "Organization", "name": "QuantiSheet", "url": "https://quantisheet.com/"}},
+        ensure_ascii=False).replace("</", "<\\/")
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -101,6 +114,20 @@ def page():
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{e(TITLE)}</title>
 <meta name="description" content="{e(DESC)}">
+<link rel="canonical" href="{URL}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="QuantiCalc">
+<meta property="og:title" content="{e(TITLE)}">
+<meta property="og:description" content="{e(SHARE_DESC)}">
+<meta property="og:url" content="{URL}">
+<meta property="og:image" content="{SHARE_IMAGE}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{e(TITLE)}">
+<meta name="twitter:description" content="{e(SHARE_DESC)}">
+<meta name="twitter:image" content="{SHARE_IMAGE}">
+<script type="application/ld+json">
+{LD}
+</script>
 <meta name="theme-color" content="#1b1c1f">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
