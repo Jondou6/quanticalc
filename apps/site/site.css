@@ -23,3 +23,7 @@ a.all{display:inline-block;padding:10px 0;color:var(--acc-text);font-weight:600;
 .get a.btn:hover{background:var(--acc-hover)}
 .aid{margin-top:28px;color:var(--muted);font-size:13px}
 @media(min-width:760px){.ex{grid-template-columns:1fr 1fr}}
+/* the website wears the outside brand, QuantiSheet red (Dec 29, Jon: "the
+   branding is for the outside. icons website etc"); the app inside stays
+   green */
+:root{--acc:#c4302b;--acc-hover:#d9443a;--acc-text:#ff6b61;--soft:#3b1f1e}

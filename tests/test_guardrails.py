@@ -40,8 +40,9 @@ def test_the_repo_passes():
     assert g.check_brand() == []
 
 
-def test_red_only():
-    """Dec 29: no blue, teal or green anywhere in the apps."""
+def test_red_on_the_outside():
+    """Dec 29: the outside brand (icons, tiles, store art, websites) is red;
+    the app inside keeps its green, which the check leaves alone."""
     from tools import guardrails as g
     assert g.off_brand("0e6a60") and g.off_brand("2f9e44") and g.off_brand("1c7ed6")
     assert not g.off_brand("c4302b") and not g.off_brand("1b1c1f") and not g.off_brand("fff")
@@ -53,3 +54,5 @@ def test_red_only():
     assert g.RGB.search("box-shadow:0 0 0 3px rgba(61,187,169,.25)")
     assert g.HSL.search("color: hsl(210deg 60% 50%)")
     assert g.check_colors() == []
+    assert "apps/web" not in g.COLOR_DIRS and "quanticalc" not in g.COLOR_DIRS
+    assert "assets" in g.COLOR_DIRS and "apps/site" in g.COLOR_DIRS

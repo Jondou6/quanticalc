@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- QuantiSheet red, and the app's dark background for the system bars
-     (Dec 29, Jon: red everywhere - no blue, teal or green). Without these,
-     Capacitor's library colours (blue and pink) show through. -->
+<!-- The app's dark background for the system bars and its green accent
+     (Dec 29: green inside the app, red only for the outside brand).
+     Without these, Capacitor's library colours (blue and pink) show. -->
 <resources>
     <color name="colorPrimary">#1b1c1f</color>
     <color name="colorPrimaryDark">#1b1c1f</color>
-    <color name="colorAccent">#c4302b</color>
+    <color name="colorAccent">#0e6a60</color>
 </resources>

@@ -120,7 +120,7 @@ def ramp(total_rise, slope="1:12", width=CLEAR_WIDTH, layout="straight",
 
 def ramp_diagram(r, fmt, colors=None):
     """A side elevation of the ramp unfolded: runs, landings, rise."""
-    c = {"ramp": "#e5473d", "floor": "#999", "text": "currentColor"}
+    c = {"ramp": "#2f9e44", "floor": "#999", "text": "currentColor"}
     c.update(colors or {})
     pts, x, y = [(0.0, 0.0)], LANDING_LEN, 0.0
     pts.append((x, y))

@@ -1,9 +1,10 @@
 [hidden]{display:none!important}
 :root{color-scheme:dark;
-/* QuantiSheet's dark theme (theme.py DARK), in QuantiSheet red
-   (Dec 29, Jon: red everywhere, no blue, teal or green): filled, bold buttons */
+/* QuantiSheet's dark theme (theme.py DARK), with its tile green for the
+   buttons: filled, bold. Red is the brand on the outside only - the icon,
+   tiles, store art and websites (Dec 29, Jon: "keep the green") */
 --bg:#1b1c1f;--card:#232428;--card2:#2b2d32;--raised:#33353b;--line:#3a3c43;--line2:#4a4d55;
---text:#e8e9ec;--muted:#9a9da6;--acc:#c4302b;--acc-hover:#d9443a;--acc-text:#ff6b61;--soft:#3b1f1e;
+--text:#e8e9ec;--muted:#9a9da6;--acc:#0e6a60;--acc-hover:#14857a;--acc-text:#3dbba9;--soft:#173430;
 --danger:#f05252;--shadow:rgba(0,0,0,.45)}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -38,13 +39,13 @@ h1{margin:4px 0 2px;font-size:26px}
 .rows .note{font-size:13px;color:var(--muted)}
 .rows .grp{font-weight:700;margin-top:8px}
 .rows input,.rows select,.rows textarea{width:100%;min-width:0;height:42px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--card2);color:var(--text);font:inherit;font-size:16px}
-.rows input:focus,.rows select:focus,.rows textarea:focus,#search:focus{outline:none;border-color:var(--acc-text);box-shadow:0 0 0 3px rgba(255,107,97,.28)}
+.rows input:focus,.rows select:focus,.rows textarea:focus,#search:focus{outline:none;border-color:var(--acc-text);box-shadow:0 0 0 3px rgba(61,187,169,.25)}
 .rows textarea{height:auto;min-height:120px;padding:8px 10px;font:16px ui-monospace,monospace}
 .rows input[type=checkbox]{width:auto;height:auto}
 .rows .num{display:flex;align-items:center;gap:6px}.rows .num span{color:var(--muted);white-space:nowrap}
 /* iPhone and iPad zoom the page in when a field under 16px gets the
    keyboard, and leave it zoomed after: every field stays at 16px or more */
-/* the bolder red buttons: filled, bold, easy to hit with a gloved thumb */
+/* the bolder green buttons: filled, bold, easy to hit with a gloved thumb */
 .rows button,.actions button,.tabs button{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.35)}
 .rows button:hover,.actions button:hover,.tabs button:hover{background:var(--acc-hover)}
 .tabs button{background:var(--card2);border:1px solid var(--line2);box-shadow:none;color:var(--text)}
@@ -70,7 +71,7 @@ h1{margin:4px 0 2px;font-size:26px}
 #about form{display:flex;justify-content:flex-end;margin-top:12px}
 #about .go{height:36px;padding:0 16px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
 
-/* the Calculator card: a dark keypad, numbers big, = in bold red */
+/* the Calculator card: a dark keypad, numbers big, = in bold green */
 .kbar{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px}
 .seg{display:inline-flex;border:1px solid var(--line2);border-radius:20px;padding:3px;gap:3px;background:var(--card)}
 .seg button{border:0;background:none;color:var(--muted);font:700 14px system-ui,sans-serif;padding:7px 14px;border-radius:16px;cursor:pointer}
