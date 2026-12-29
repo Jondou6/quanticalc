@@ -53,6 +53,11 @@ class Host:
         a host's own look. None by default."""
         return ""
 
+    def widgets_added(self, root):
+        """New controls were added to an open window (a calculator built
+        the first time it is shown, Dec 29); a host that names controls
+        for screen readers names these too. Nothing by default."""
+
     def on_theme_changed(self, fn):
         """Call fn() when the app's theme changes."""
         try:

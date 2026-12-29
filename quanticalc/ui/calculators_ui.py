@@ -4,6 +4,8 @@ calculator dialogs (Estimate tab; the last four Nov 19 - structcalc.py).
 Type the sizes, or fill them from a takeoff group on the open drawing (an
 area group fills a slab's or a wall's area, a length group the length).
 Results update as you type; Copy Results puts them on the clipboard."""
+import os
+
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog,
                                QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                                QHBoxLayout, QLabel, QLineEdit, QPushButton,
@@ -2119,6 +2121,16 @@ def dialog_css(t):
         f"{d}QPushButton#keyEq:hover{{background:{t['accent2']}}}")
 
 
+def _keypad(doc):
+    from .keypad_ui import KeypadTab
+    return KeypadTab(doc)
+
+
+def _geo(name, doc, units):
+    from . import geocalc_ui as gu
+    return getattr(gu, name)(doc, units)
+
+
 def _headless():
     """The web build runs this dialog without Qt (webqt.py)."""
     return QWidget.__module__.endswith("webqt")
@@ -2140,86 +2152,78 @@ class CalculatorDialog(QDialog):
         self.units = units if units in (cu.IMPERIAL, cu.METRIC) else cu.get()
         v = QVBoxLayout(self)
         self.tabs = QTabWidget()
-        self.concrete = ConcreteTab(doc)
-        self.masonry = MasonryTab(doc)
-        self.roofing = RoofingTab(doc)
-        self.tabs.addTab(self.concrete, "Concrete")
-        self.tabs.addTab(self.masonry, "Brick && Block")
-        self.tabs.addTab(self.roofing, "Roofing")
-        self.rebar = RebarTab(doc)
-        self.beam = BeamTab(doc)
-        self.column = ColumnTab(doc)
-        self.footing = FootingTab(doc)
-        self.studs = MetalStudTab(doc)
-        self.steel = SteelTab(doc)
-        self.earth = EarthworkTab(doc)
-        self.aggregate = AggregateTab(doc)
-        self.drywall = DrywallTab(doc)
-        self.paint = PaintTab(doc)
-        self.electrical = ElectricalTab(doc)
-        self.duct = DuctTab(doc)
-        self.haul = HaulTab(doc)
-        # Dec 18 (chief for Jon): the new ones, Imperial or Metric
-        self.tiles = tu.TilesTab(doc, self.units)
-        self.plaster = tu.PlasterTab(doc, self.units)
-        self.framing = tu.FramingTab(doc, self.units)
-        self.convert = tu.ConverterTab(doc, self.units)
-        self.weight = tu.SteelWeightTab(doc, self.units)
-        # Dec 19 (Jon): the regular and scientific calculator
-        from .keypad_ui import KeypadTab
-        self.keypad = KeypadTab(doc)
-        # Dec 23 (Jon): stairs, right triangles and rafters, circles and arcs
-        from . import geocalc_ui as gu
-        self.stairs = gu.StairsTab(doc, self.units)
-        self.triangle = gu.TriangleTab(doc, self.units)
-        self.rafter = gu.RafterTab(doc, self.units)
-        self.circle = gu.CircleTab(doc, self.units)
-        self.fence = gu.FenceTab(doc, self.units)
-        self.deck = gu.DeckTab(doc, self.units)
-        self.pavers = gu.PaversTab(doc, self.units)
-        self.parking = gu.ParkingTab(doc, self.units)
-        self.siding = gu.SidingTab(doc, self.units)
-        self.spacing = gu.SpacingTab(doc, self.units)
-        self.lumber = gu.LumberTab(doc, self.units)
-        self.ramp = gu.RampTab(doc, self.units)
-        self.egress = gu.EgressTab(doc, self.units)
-        self.retaining = gu.RetainingTab(doc, self.units)
-        for w, name in ((self.rebar, "Rebar"), (self.beam, "Beam / Header"),
-                        (self.column, "Column / Post"),
-                        (self.footing, "Footing Size"),
-                        (self.studs, "Metal Studs"),
-                        (self.steel, "Structural Steel"),
-                        (self.earth, "Earthwork"),
-                        (self.aggregate, "Aggregate / Asphalt"),
-                        (self.drywall, "Drywall"), (self.paint, "Paint"),
-                        (self.electrical, "Electrical"),
-                        (self.duct, "Ductwork"),
-                        (self.haul, "Haul"),
-                        (self.tiles, "Tiles && Flooring"),
-                        (self.plaster, "Plaster && Stucco"),
-                        (self.framing, "Framing && Lumber"),
-                        (self.convert, "Unit Converter"),
-                        (self.weight, "Steel && Rebar Weight"),
-                        (self.keypad, "Calculator"),
-                        (self.stairs, "Stairs"),
-                        (self.triangle, "Right Triangle"),
-                        (self.rafter, "Rafter"),
-                        (self.circle, "Circles && Arcs"),
-                        (self.fence, "Fence"),
-                        (self.deck, "Deck"),
-                        (self.pavers, "Pavers"),
-                        (self.parking, "Parking Lot"),
-                        (self.siding, "Siding"),
-                        (self.spacing, "Spacing"),
-                        (self.lumber, "Lumber && Cut List"),
-                        (self.ramp, "Ramp (ADA)"),
-                        (self.egress, "Egress"),
-                        (self.retaining, "Retaining Wall")):
-            # the longer forms scroll rather than stretch the window
-            area = QScrollArea()
-            area.setWidgetResizable(True)
-            area.setWidget(w)
+        # (attribute, tab title, how to build it) in tab order
+        # built with the units chosen by then
+        def u_():
+            return self.units
+        specs = [
+            ("concrete", "Concrete", lambda: ConcreteTab(doc)),
+            ("masonry", "Brick && Block", lambda: MasonryTab(doc)),
+            ("roofing", "Roofing", lambda: RoofingTab(doc)),
+            ("rebar", "Rebar", lambda: RebarTab(doc)),
+            ("beam", "Beam / Header", lambda: BeamTab(doc)),
+            ("column", "Column / Post", lambda: ColumnTab(doc)),
+            ("footing", "Footing Size", lambda: FootingTab(doc)),
+            ("studs", "Metal Studs", lambda: MetalStudTab(doc)),
+            ("steel", "Structural Steel", lambda: SteelTab(doc)),
+            ("earth", "Earthwork", lambda: EarthworkTab(doc)),
+            ("aggregate", "Aggregate / Asphalt",
+             lambda: AggregateTab(doc)),
+            ("drywall", "Drywall", lambda: DrywallTab(doc)),
+            ("paint", "Paint", lambda: PaintTab(doc)),
+            ("electrical", "Electrical", lambda: ElectricalTab(doc)),
+            ("duct", "Ductwork", lambda: DuctTab(doc)),
+            ("haul", "Haul", lambda: HaulTab(doc)),
+            # Dec 18 (chief for Jon): the new ones, Imperial or Metric
+            ("tiles", "Tiles && Flooring", lambda: tu.TilesTab(doc, u_())),
+            ("plaster", "Plaster && Stucco",
+             lambda: tu.PlasterTab(doc, u_())),
+            ("framing", "Framing && Lumber",
+             lambda: tu.FramingTab(doc, u_())),
+            ("convert", "Unit Converter", lambda: tu.ConverterTab(doc, u_())),
+            ("weight", "Steel && Rebar Weight",
+             lambda: tu.SteelWeightTab(doc, u_())),
+            ("keypad", "Calculator", lambda: _keypad(doc)),
+            ("stairs", "Stairs", lambda: _geo("StairsTab", doc, u_())),
+            ("triangle", "Right Triangle",
+             lambda: _geo("TriangleTab", doc, u_())),
+            ("rafter", "Rafter", lambda: _geo("RafterTab", doc, u_())),
+            ("circle", "Circles && Arcs", lambda: _geo("CircleTab", doc, u_())),
+            ("fence", "Fence", lambda: _geo("FenceTab", doc, u_())),
+            ("deck", "Deck", lambda: _geo("DeckTab", doc, u_())),
+            ("pavers", "Pavers", lambda: _geo("PaversTab", doc, u_())),
+            ("parking", "Parking Lot", lambda: _geo("ParkingTab", doc, u_())),
+            ("siding", "Siding", lambda: _geo("SidingTab", doc, u_())),
+            ("spacing", "Spacing", lambda: _geo("SpacingTab", doc, u_())),
+            ("lumber", "Lumber && Cut List",
+             lambda: _geo("LumberTab", doc, u_())),
+            ("ramp", "Ramp (ADA)", lambda: _geo("RampTab", doc, u_())),
+            ("egress", "Egress", lambda: _geo("EgressTab", doc, u_())),
+            ("retaining", "Retaining Wall",
+             lambda: _geo("RetainingTab", doc, u_())),
+        ]
+        # Dec 29 (Jon): opening the Calculators froze QuantiSheet for 11 s
+        # on Windows - every one of the 36 calculators (2,100 controls)
+        # was built and styled before the window showed. Each is now
+        # built the first time it is shown or used; the window opens on
+        # the cards at once. The web build still builds them all (it
+        # lays out every tab itself).
+        self._lazy = {}                 # tab index -> (attribute, build)
+        self._lazy_names = {}           # attribute -> tab index
+        for i, (attr, name, build) in enumerate(specs):
+            area = QScrollArea()        # the longer forms scroll rather
+            area.setWidgetResizable(True)    # than stretch the window
+            if i < 3:                   # as before: these three had no
+                try:                    # frame round them
+                    area.setFrameShape(QScrollArea.Shape.NoFrame)
+                except AttributeError:  # the web build
+                    pass
             self.tabs.addTab(area, name)
+            self._lazy[i] = (attr, build)
+            self._lazy_names[attr] = i
+        if _headless() or os.environ.get("QUANTICALC_EAGER"):
+            for i in range(self.tabs.count()):
+                self._build_tab(i)
         self.titles = [self.tabs.tabText(i).replace("&&", "&")
                        for i in range(self.tabs.count())]
         from ..engine import calchome
@@ -2232,8 +2236,6 @@ class CalculatorDialog(QDialog):
                 if c["key"] == "more":
                     c["subtitle"] = "Date and time"
                     c["title"] = "Date & Time"
-        for i in range(self.tabs.count()):
-            self._answer_first(self._tab_at(i))
         self._top_bar(v, cu)
         self.home = None
         if not _headless():
@@ -2346,8 +2348,41 @@ class CalculatorDialog(QDialog):
         v.addLayout(self.chips_row)
 
     def _tab_at(self, i):
+        """The calculator on tab `i`, built now if it wasn't yet."""
+        if i in self.__dict__.get("_lazy", {}):
+            return self._build_tab(i)
         w = self.tabs.widget(i)
         return w.widget() if isinstance(w, QScrollArea) else w
+
+    def _build_tab(self, i):
+        lazy = self.__dict__.get("_lazy", {})
+        if i not in lazy:
+            return self._tab_at(i)
+        attr, build = lazy.pop(i)
+        tab = build()
+        setattr(self, attr, tab)
+        self.tabs.widget(i).setWidget(tab)
+        self._answer_first(tab)
+        if "units_box" in self.__dict__:    # after the window was set up
+            self._units_for(tab)
+        if not _headless():
+            from . import host
+            try:
+                host.current.widgets_added(tab)
+            except Exception:                             # noqa: BLE001
+                pass
+        return tab
+
+    def __getattr__(self, name):
+        # dlg.concrete, dlg.stairs ... build that calculator when first
+        # asked for (only called for names not found the usual way)
+        lazy = self.__dict__.get("_lazy_names")
+        if lazy and name in lazy:
+            return self._build_tab(lazy[name])
+        base = getattr(super(), "__getattr__", None)   # the web build's
+        if base is not None:                           # stand-in widgets
+            return base(name)
+        raise AttributeError(name)
 
     @staticmethod
     def _answer_first(tab):
@@ -2372,18 +2407,23 @@ class CalculatorDialog(QDialog):
             self.units_box.setCurrentIndex(i)
             self.units_box.blockSignals(False)
         for n in range(self.tabs.count()):
-            t = self._tab_at(n)
-            if getattr(t, "own_units", False):
-                t.set_units(self.units)
-            elif isinstance(getattr(t, "out", None), _ResultLabel):
-                t.out.show_metric = self.units == cu.METRIC
-                if hasattr(t, "update"):
-                    try:
-                        t.update()
-                    except (ValueError, AttributeError, KeyError,
-                            ZeroDivisionError):
-                        pass
+            if n in self._lazy:
+                continue             # gets the units when it is built
+            self._units_for(self._tab_at(n))
         return self.units
+
+    def _units_for(self, t):
+        from ..engine import calcunits as cu
+        if getattr(t, "own_units", False):
+            t.set_units(self.units)
+        elif isinstance(getattr(t, "out", None), _ResultLabel):
+            t.out.show_metric = self.units == cu.METRIC
+            if hasattr(t, "update"):
+                try:
+                    t.update()
+                except (ValueError, AttributeError, KeyError,
+                        ZeroDivisionError):
+                    pass
 
     def open_card(self, card):
         """A card's calculator (More: the menu of the window ones)."""
@@ -2447,6 +2487,8 @@ class CalculatorDialog(QDialog):
 
     def _tab_changed(self):
         i = self.tabs.currentIndex()
+        if i in self._lazy:
+            self._build_tab(i)
         if self.switch.currentIndex() != i:
             self.switch.blockSignals(True)
             self.switch.setCurrentIndex(i)
@@ -2484,8 +2526,7 @@ class CalculatorDialog(QDialog):
         return getattr(win, fn)()
 
     def _tab(self):
-        w = self.tabs.currentWidget()
-        return w.widget() if isinstance(w, QScrollArea) else w
+        return self._tab_at(self.tabs.currentIndex())
 
     def _can_add(self):
         tab = self._tab()
