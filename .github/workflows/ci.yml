@@ -158,6 +158,112 @@ jobs:
           retention-days: 1
           path: QuantiCalc-${{ matrix.name }}.*
 
+  windows-store:
+    # QuantiCalc for Windows (Dec 29, Jon: "Build a separate app for
+    # windows"): the phone apps' touch screens in a small WebView2 shell
+    # (apps/windows), as an MSIX bundle for the Microsoft Store and a zip to
+    # test on a PC first. The package identity comes from Partner Center
+    # (repository variables MSIX_IDENTITY_NAME and MSIX_PUBLISHER); until
+    # they're set the identity is a placeholder, fine for testing only.
+    needs: test
+    runs-on: windows-latest
+    env:
+      MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME || 'AllstateServicesLLC.QuantiCalc' }}
+      MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER || 'CN=Allstate Services LLC' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: pyodide-0.29.5
+      - run: pip install pillow
+      - name: The app's screens (the same as the phone apps)
+        shell: bash
+        run: |
+          python tools/build_web.py --app "$RUNNER_TEMP/www"
+          echo "QC_VERSION=$(python -c 'import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
+      - name: Build the Windows shell (.NET Framework 4.8 and WebView2)
+        run: dotnet build apps/windows/QuantiCalc.Windows.csproj -c Release -o build/win "-p:Version=${{ env.QC_VERSION }}"
+      - name: Put the screens in the app
+        shell: bash
+        run: |
+          rm -f build/win/*.pdb
+          cp -r "$RUNNER_TEMP/www" build/win/www
+          find build/win -maxdepth 2 -not -path "build/win/www/*" | sort
+      - name: A first launch - Python loads and Concrete answers
+        timeout-minutes: 5
+        run: |
+          $p = Start-Process -FilePath build\win\QuantiCalc.exe -ArgumentList '--check', "$env:RUNNER_TEMP\check.txt" -PassThru -Wait
+          Get-Content "$env:RUNNER_TEMP\check.txt"
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: The test build - unzip and run QuantiCalc.exe
+        shell: bash
+        run: |
+          mkdir -p out
+          cp -r build/win QuantiCalc
+          7z a out/QuantiCalc-Windows-Tablet.zip QuantiCalc > /dev/null
+          rm -rf QuantiCalc
+      - name: MSIX packages (x64, Arm64) and the Store bundle
+        run: |
+          $kit = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64" -Directory | Sort-Object Name | Select-Object -Last 1).FullName
+          "KIT=$kit" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $makeappx = Join-Path $kit makeappx.exe
+          $makepri = Join-Path $kit makepri.exe
+          New-Item -ItemType Directory -Force out\msix | Out-Null
+          foreach ($arch in 'x64', 'arm64') {
+            $lay = "$env:RUNNER_TEMP\layout-$arch"
+            python tools/windows_package.py layout build\win $arch $lay --name $env:MSIX_IDENTITY_NAME --publisher $env:MSIX_PUBLISHER
+            if ($LASTEXITCODE) { exit 1 }
+            # the tile images' index (scales, plated and unplated), from the
+            # images and manifest alone
+            $pri = "$env:RUNNER_TEMP\pri-$arch"
+            New-Item -ItemType Directory -Force $pri | Out-Null
+            Copy-Item -Recurse "$lay\Assets" $pri
+            Copy-Item "$lay\AppxManifest.xml" $pri
+            & $makepri createconfig /cf "$pri\priconfig.xml" /dq en-US /o
+            if ($LASTEXITCODE) { exit 1 }
+            & $makepri new /pr $pri /cf "$pri\priconfig.xml" /mn "$pri\AppxManifest.xml" /of "$lay\resources.pri" /o
+            if ($LASTEXITCODE) { exit 1 }
+            & $makeappx pack /d $lay /p "out\msix\QuantiCalc-$arch.msix" /o
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          & $makeappx bundle /d out\msix /p out\QuantiCalc-Windows-Store.msixbundle /bv "$env:QC_VERSION.0" /o
+          if ($LASTEXITCODE) { exit 1 }
+      - name: The package installs (signed here with a throwaway certificate)
+        run: |
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $env:MSIX_PUBLISHER -KeyUsage DigitalSignature `
+            -FriendlyName "QuantiCalc CI" -CertStoreLocation Cert:\CurrentUser\My `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          Copy-Item out\msix\QuantiCalc-x64.msix "$env:RUNNER_TEMP\test.msix"
+          & (Join-Path $env:KIT signtool.exe) sign /fd SHA256 /sha1 $cert.Thumbprint "$env:RUNNER_TEMP\test.msix"
+          if ($LASTEXITCODE) { exit 1 }
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\ci.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\ci.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Add-AppxPackage -Path "$env:RUNNER_TEMP\test.msix"
+          $pkg = Get-AppxPackage -Name $env:MSIX_IDENTITY_NAME
+          if (-not $pkg) { Write-Error "not installed"; exit 1 }
+          $pkg | Format-List Name, Publisher, Version, Architecture, InstallLocation
+          Remove-AppxPackage -Package $pkg.PackageFullName
+          Remove-Item "$env:RUNNER_TEMP\test.msix", "$env:RUNNER_TEMP\ci.cer"
+      - name: SHA-256
+        shell: bash
+        run: |
+          cd out
+          sha256sum QuantiCalc-Windows-Store.msixbundle QuantiCalc-Windows-Tablet.zip msix/*.msix | tee QuantiCalc-Windows-SHA256.txt
+          ls -la . msix
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: quanticalc-windows-store
+          retention-days: 1
+          path: |
+            out/QuantiCalc-Windows-Store.msixbundle
+            out/QuantiCalc-Windows-Tablet.zip
+            out/QuantiCalc-Windows-SHA256.txt
+
   android:
     needs: test
     runs-on: ubuntu-latest
@@ -330,7 +436,7 @@ jobs:
     if: >-
       always() && startsWith(github.ref, 'refs/tags/v') &&
       needs.web.result == 'success' && needs.android.result == 'success'
-    needs: [web, desktop, android, ios]
+    needs: [web, desktop, android, ios, windows-store]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -344,6 +450,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: quanticalc-android
+          merge-multiple: true
+          path: out
+      # the Windows Store app (Dec 29); a draft without it if its job failed
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: quanticalc-windows-store
           merge-multiple: true
           path: out
       - name: The Windows, Linux and Android apps are here, or this adds the Mac app later
@@ -365,6 +478,9 @@ jobs:
             out/QuantiCalc-Linux.tar.gz
             out/QuantiCalc-Android.apk
             out/QuantiCalc-Android-Play.aab
+            out/QuantiCalc-Windows-Store.msixbundle
+            out/QuantiCalc-Windows-Tablet.zip
+            out/QuantiCalc-Windows-SHA256.txt
       - name: Delete the built apps from this run (anyone on GitHub can download them)
         env:
           GH_TOKEN: ${{ github.token }}
