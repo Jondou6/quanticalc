@@ -68,6 +68,16 @@ GitHub Actions signs a build only when the repository secrets for it are set. Wi
 
 Version numbers: Android's `versionCode` and iOS's build number are the workflow run number, and the version name is `quanticalc.__version__`.
 
+## QuantiCalc for Windows (Microsoft Store)
+
+`apps/windows` is a separate Windows app for tablets and PCs: the phone apps' touch screens (`apps/web`) in a small Microsoft Edge WebView2 shell on .NET Framework 4.8. Both come with Windows 10 and 11, so the app installs no runtime of its own. Every file is served from the app itself, so it works offline. Touch, mouse and keyboard all work, and screens 1100 px or wider put the inputs on the left and the answer on the right.
+
+CI's `windows-store` job builds the shell, launches it (`QuantiCalc.exe --check`: Python loads and Concrete answers), and then packages it:
+- `QuantiCalc-Windows-Store.msixbundle`: x64 and Arm64, unsigned, for Partner Center
+- `QuantiCalc-Windows-Tablet.zip`: unzip and run `QuantiCalc.exe` to test on a PC
+
+It install-tests the x64 package with a throwaway certificate and writes SHA-256 hashes. The package identity comes from the repository variables `MSIX_IDENTITY_NAME` and `MSIX_PUBLISHER` (from Partner Center). The Store listing (descriptions, age rating, logos, screenshots) is in `apps/windows/store`. `tools/windows_package.py` draws the tile images; `tools/windows_screenshots.js` takes the screenshots.
+
 ## Releasing the apps
 
 People get the apps after they sign up, from Calculators in QuantiOps, which reads them from private storage. This repository is public, so the built apps are never published here.

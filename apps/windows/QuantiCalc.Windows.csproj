@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- QuantiCalc for Windows (Dec 29, Jon: "Build a separate app for
+       windows"): the same touch screens as the iPhone and Android apps
+       (apps/web), shown in Microsoft Edge WebView2 with every file served
+       from the app itself, so it works offline. .NET Framework 4.8 comes
+       with Windows 10 and 11, so the app needs no runtime of its own. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>QuantiCalc</AssemblyName>
+    <RootNamespace>QuantiCalc</RootNamespace>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.0.0</Version>
+    <Company>Allstate Services LLC</Company>
+    <Product>QuantiCalc</Product>
+    <Copyright>© 2026 Allstate Services LLC</Copyright>
+    <Description>QuantiCalc construction calculators</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- the WebView2 loader for x86, x64 and arm64 sits next to the exe -->
+    <WebView2LoaderPreference>Dynamic</WebView2LoaderPreference>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

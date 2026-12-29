@@ -116,6 +116,8 @@
     if (!shown || !waiting) draw(st);
     $("loading").hidden = true;
     ready();
+    // the Windows app's start-up check waits for this (apps/windows)
+    document.documentElement.dataset.qcReady = "1";
   }
 
   let waiting = 0;
@@ -603,7 +605,10 @@
   // agreeing: Escape and clicks outside don't close it
   $("terms").addEventListener("cancel", (e) => { if (!agreed) e.preventDefault(); });
   if (!agreed) $("terms").showModal();
-  if ("serviceWorker" in navigator && location.protocol === "https:") {
+  // the Windows app (WebView2) serves every file from the app itself, so it
+  // needs no offline cache
+  const inWindowsApp = !!(window.chrome && window.chrome.webview);
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !inWindowsApp) {
     navigator.serviceWorker.register("sw.js").catch(() => null);
   }
   start().catch((e) => { $("loading").hidden = true; fail(e); });
