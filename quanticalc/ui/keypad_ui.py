@@ -4,7 +4,7 @@ so the desktop and the web page work alike; this is only the buttons."""
 from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout,
                                QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
-from ..engine import ftin
+from ..engine import conpad, ftin
 from ..engine import keypad as kp
 from .calculators_ui import _ResultLabel
 
@@ -17,6 +17,7 @@ class KeypadTab(QWidget):
         self.doc = doc
         self.pad = kp.Keypad()
         self.ft = ftin.FtInPad()
+        self.con = conpad.ConPad()
         self.v = QVBoxLayout(self)
         self.out = _ResultLabel()
         self.out.setObjectName("calcResult")
@@ -25,6 +26,8 @@ class KeypadTab(QWidget):
 
         bar = QHBoxLayout()
         self.basic_btn = self._toggle("Basic", lambda: self.set_mode("basic"))
+        self.con_btn = self._toggle("Construction",
+                                    lambda: self.set_mode("con"))
         self.sci_btn = self._toggle("Scientific",
                                     lambda: self.set_mode("sci"))
         self.ftin_btn = self._toggle("Feet-Inch",
@@ -40,7 +43,7 @@ class KeypadTab(QWidget):
         self.denom.setToolTip("Round answers to this fraction of an inch")
         self.denom.currentIndexChanged.connect(
             lambda _i: self.key(f"1/{self.denom.currentData()}"))
-        for b in (self.basic_btn, self.sci_btn, self.ftin_btn):
+        for b in (self.basic_btn, self.con_btn, self.sci_btn, self.ftin_btn):
             bar.addWidget(b)
         bar.addStretch(1)
         for b in (self.deg_btn, self.rad_btn, self.denom):
@@ -82,6 +85,21 @@ class KeypadTab(QWidget):
                 b.setText(ftin.LABELS.get(k, k))
                 g.addWidget(b, r, c)
         self.v.addWidget(self.ftgrid)
+
+        # the Construction keypad (Dec 29): store-and-solve keys on top
+        self.congrid = QWidget()
+        g = QGridLayout(self.congrid)
+        g.setContentsMargins(0, 0, 0, 0)
+        for r, row in enumerate(conpad.KEYS):
+            for c, k in enumerate(row):
+                role = ("keyOp" if k in conpad.LABELS and k not in ("ft", "in", "/", "sq", "sqrt", "oc")
+                        else "keyFn" if k in ("ft", "in", "/", "yd", "m", "mm", "oc", "sq",
+                                              "sqrt", "M+", "MR", "MC")
+                        else self._role(k))
+                b = self._key(k, role)
+                b.setText(conpad.LABELS.get(k, kp.LABELS.get(k, k)))
+                g.addWidget(b, r, c)
+        self.v.addWidget(self.congrid)
         self.v.addStretch(1)
         self.set_mode("basic")
         self.show_state(self.pad.state())
@@ -108,14 +126,16 @@ class KeypadTab(QWidget):
         return b
 
     def set_mode(self, mode):
-        self.mode = mode if mode in ("sci", "ftin") else "basic"
-        ft = self.mode == "ftin"
+        self.mode = mode if mode in ("sci", "ftin", "con") else "basic"
+        ft = self.mode in ("ftin", "con")
         self.sci.setVisible(self.mode == "sci")
         self.basic.setVisible(not ft)
-        self.ftgrid.setVisible(ft)
+        self.ftgrid.setVisible(self.mode == "ftin")
+        self.congrid.setVisible(self.mode == "con")
         self.basic_btn.setChecked(self.mode == "basic")
+        self.con_btn.setChecked(self.mode == "con")
         self.sci_btn.setChecked(self.mode == "sci")
-        self.ftin_btn.setChecked(ft)
+        self.ftin_btn.setChecked(self.mode == "ftin")
         self.deg_btn.setVisible(self.mode == "sci")
         self.rad_btn.setVisible(self.mode == "sci")
         self.denom.setVisible(ft)
@@ -123,7 +143,8 @@ class KeypadTab(QWidget):
         self.show_state(self._pad().state())
 
     def _pad(self):
-        return self.ft if getattr(self, "mode", "basic") == "ftin" \
+        mode = getattr(self, "mode", "basic")
+        return self.ft if mode == "ftin" else self.con if mode == "con" \
             else self.pad
 
     def _typed(self, text):
@@ -131,6 +152,8 @@ class KeypadTab(QWidget):
         pad.expr = text
         pad.expr_ans = pad.ans
         pad.done = False
+        if hasattr(pad, "label"):
+            pad.label = None
         self.show_state(pad.state(), keep_display=True)
 
     def key(self, k):
@@ -139,7 +162,8 @@ class KeypadTab(QWidget):
             st = pad.press(k)
         except (kp.CalcError, ftin.FtInError):
             return pad.state()
-        self.show_state(st, show_error=(k == "="))
+        self.show_state(st, show_error=(k == "=" or k in conpad.LABELS
+                                        and k not in ("ft", "in", "/")))
         return st
 
     def show_state(self, st, keep_display=False, show_error=False):
@@ -159,6 +183,8 @@ class KeypadTab(QWidget):
                 html += ("<br><span style='color:gray'>" +
                          " &middot; ".join(_esc(x) for x in st["lines"]) +
                          "</span>")
+        if getattr(self, "mode", "") == "con":
+            html += _con_html(st)
         self.out.setText(html)
         self.state = st
 
@@ -169,3 +195,23 @@ class KeypadTab(QWidget):
 def _esc(t):
     return (str(t).replace("&", "&amp;").replace("<", "&lt;")
             .replace(">", "&gt;"))
+
+
+def _con_html(st):
+    """The Construction keypad's stored values and its last solve, with
+    the steps that got there."""
+    items = [f"{k} {v}" for k, v in st.get("stored") or []]
+    if st.get("memory"):
+        items.append(f"M {st['memory']}")
+    out = ("<br><span style='color:gray'>" + _esc(" · ".join(items) if items else
+           "Type a value and press Rise, Run, Diag or Pitch to store it; press a key "
+           "with nothing typed to solve it.") + "</span>")
+    s = st.get("solved")
+    if s:
+        out += f"<br><b>{_esc(s['title'])}</b><table>" + "".join(
+            f"<tr><td style='color:gray;padding-right:10px'>{_esc(a)}</td>"
+            f"<td><b>{_esc(b)}</b></td></tr>" for a, b in s["rows"]) + "</table>"
+        if s.get("steps"):
+            out += ("<b>How it's worked out</b><ol>" +
+                    "".join(f"<li>{_esc(x)}</li>" for x in s["steps"]) + "</ol>")
+    return out

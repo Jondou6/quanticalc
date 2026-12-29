@@ -14,10 +14,11 @@ import json
 # (key, icon, title, subtitle, tab titles, extra search words)
 CARDS = [
     # Dec 19 (Jon): a regular and a scientific calculator, first
-    ("calc", "\U0001F9EE", "Calculator", "Basic, scientific, feet-inch",
+    ("calc", "\U0001F9EE", "Calculator", "Basic, construction, feet-inch",
      ["Calculator"], "calculator basic scientific keypad math sin cos tan "
      "log square root percent exponent feet inches fractions tape measure "
-     "construction master"),
+     "construction rise run diagonal pitch hip valley jack board feet "
+     "studs"),
     ("concrete", "\U0001F3D7\ufe0f", "Concrete", "Yards, trucks, bags, mix",
      ["Concrete"], "slab footing wall column pier steps ready-mix cement"),
     ("masonry", "\U0001F9F1", "Brick & Block", "Bricks, CMU, mortar, grout",

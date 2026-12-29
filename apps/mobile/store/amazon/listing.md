@@ -27,6 +27,7 @@ QuantiCalc puts the construction calculators from QuantiSheet on your Fire table
 
 Calculators
 - Calculator: basic, scientific and feet-inch-fraction (12' 6-1/2" + 3' 4")
+- Construction calculator: Rise, Run, Diag and Pitch keys that store and solve, hip/valley and jack rafters, stairs, circles, arcs, board feet, weight and studs
 - Concrete: slabs, footings, walls, columns, piers and steps, in cubic yards, trucks and bags
 - Brick & Block, Steel & Rebar, Plaster & Stucco, Tiles & Flooring, Paint, Drywall, Roofing, Siding & Trim
 - Earthwork & Haul, Aggregate / Asphalt, Pavers & Parking

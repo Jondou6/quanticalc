@@ -2594,6 +2594,9 @@ class CalculatorDialog(QDialog):
         if title == "Calculator" and getattr(self.keypad, "mode", "") == \
                 "ftin":
             title = "Feet-Inch"
+        elif title == "Calculator" and getattr(self.keypad, "mode", "") == \
+                "con":
+            title = "Construction"
         r = joblist.add(t, title)
         self._list_count()
         if not _headless():

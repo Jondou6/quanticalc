@@ -233,3 +233,43 @@ def ftin_set(expr):
     p.close_in = False
     p.expr_ans = p.ans
     return dict(p.state(), page="keypad")
+
+
+# ---- the Construction keypad (Dec 29) ---------------------------------------
+# Feet-inch-fraction math with store-and-solve keys: rise, run, diag, pitch,
+# hip/valley, jacks, stairs, circles, arcs, board feet, weight, studs
+# (engine/conpad.py). Drawn by the page like the other keypads.
+_CON = {"pad": None}
+
+
+def _conpad():
+    from ..engine import conpad
+    if _CON["pad"] is None:
+        _CON["pad"] = conpad.ConPad()
+    return _CON["pad"]
+
+
+def conpad_open():
+    from ..engine import conpad, ftin
+    return dict(_conpad().state(), page="keypad", con=conpad.KEYS,
+                conlabels=conpad.LABELS, denoms=list(ftin.DENOMS))
+
+
+def conpad_press(key):
+    from ..engine import ftin
+    try:
+        st = _conpad().press(key)
+    except ftin.FtInError:
+        st = _conpad().state()
+    return dict(st, page="keypad", pressed=key)
+
+
+def conpad_set(expr):
+    """Typed straight into the display (a keyboard)."""
+    p = _conpad()
+    p.expr = str(expr or "")[:500]
+    p.done = False
+    p.close_in = False
+    p.label = None
+    p.expr_ans = p.ans
+    return dict(p.state(), page="keypad")

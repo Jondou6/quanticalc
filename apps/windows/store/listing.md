@@ -28,6 +28,7 @@ Built for the field and the office
 
 Calculators
 - Calculator: basic, scientific and feet-inch-fraction (12' 6-1/2" + 3' 4").
+- Construction calculator: feet-inch-fraction math with Rise, Run, Diag and Pitch keys that store and solve, hip/valley and jack rafters, stairs, circles, arcs, board feet, weight and studs.
 - Concrete: slabs, footings, walls, columns, piers and steps, in cubic yards, trucks and bags.
 - Brick & Block: bricks, CMU, mortar, sand and grout.
 - Steel & Rebar: rebar grids and weights, plate and member weight, structural steel lists.
