@@ -28,7 +28,8 @@ def test_site_has_examples_and_no_calculator(tmp_path):
 
 def test_phone_apps_use_the_app_build():
     ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    assert ci.count("build_web.py --app www") == 2 and "build_web.py www" not in ci
+    # Android, iOS and the Mac App Store build (Mac Catalyst, Dec 29)
+    assert ci.count("build_web.py --app www") == 3 and "build_web.py www" not in ci
     assert "build_web.py --app www" in (ROOT / "apps/mobile/package.json").read_text(encoding="utf-8")
 
 
