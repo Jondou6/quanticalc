@@ -9,24 +9,25 @@ QuantiSheet colours, no drawing, and no estimate or roof-report buttons.
 
 QuantiSheet installs its own Host from app/calc_host.py at start-up."""
 
-# QuantiSheet's colour tokens (theme.py), so the standalone app looks the same
+# QuantiSheet's colour tokens (theme.py), in QuantiSheet red (Dec 29, Jon:
+# red everywhere - no blue, teal or green); "ok" is plain text, not green
 DARK = {
     "window": "#1b1c1f", "surface": "#232428", "surface2": "#2b2d32",
     "raised": "#33353b", "border": "#3a3c43", "border2": "#4a4d55",
     "text": "#e8e9ec", "muted": "#9a9da6", "faint": "#6b6e77",
-    "accent": "#0e6a60", "accent2": "#1f746b", "on_accent": "#ffffff",
-    "accent_text": "#3dbba9",
-    "accent_soft": "#173430", "canvas": "#131416", "danger": "#f05252",
-    "ok": "#3fb27f", "warn": "#e3a008", "tip": "#2b2d32",
+    "accent": "#c4302b", "accent2": "#a82722", "on_accent": "#ffffff",
+    "accent_text": "#ff6b61",
+    "accent_soft": "#3b1f1e", "canvas": "#131416", "danger": "#f05252",
+    "ok": "#e8e9ec", "warn": "#e3a008", "tip": "#2b2d32",
 }
 LIGHT = {
     "window": "#f3f4f6", "surface": "#ffffff", "surface2": "#f5f6f8",
     "raised": "#eceef2", "border": "#e5e7eb", "border2": "#d1d5db",
     "text": "#16181d", "muted": "#5f6470", "faint": "#9aa0ab",
-    "accent": "#0e6a60", "accent2": "#0b5a51", "on_accent": "#ffffff",
-    "accent_text": "#0e6a60",
-    "accent_soft": "#e2f1ee", "canvas": "#e4e7ec", "danger": "#d92d20",
-    "ok": "#12865a", "warn": "#b54708", "tip": "#16181d",
+    "accent": "#c4302b", "accent2": "#a82722", "on_accent": "#ffffff",
+    "accent_text": "#b3261e",
+    "accent_soft": "#fbe4e2", "canvas": "#e4e7ec", "danger": "#d92d20",
+    "ok": "#16181d", "warn": "#b54708", "tip": "#16181d",
 }
 
 

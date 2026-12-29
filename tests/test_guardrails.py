@@ -38,3 +38,12 @@ def test_public_page_pattern():
 def test_the_repo_passes():
     assert g.check_secrets(g.tracked()) == []
     assert g.check_brand() == []
+
+
+def test_red_only():
+    """Dec 29: no blue, teal or green anywhere in the apps."""
+    from tools import guardrails as g
+    assert g.off_brand("0e6a60") and g.off_brand("2f9e44") and g.off_brand("1c7ed6")
+    assert not g.off_brand("c4302b") and not g.off_brand("1b1c1f") and not g.off_brand("fff")
+    assert not g.off_brand("f59f00") and not g.off_brand("8d6e63")
+    assert g.check_colors() == []

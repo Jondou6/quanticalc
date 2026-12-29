@@ -15,7 +15,7 @@ from ..engine import calchome, calcunits as cu, structcalc as sc, tradecalc as t
 from .calculators_ui import BAR_ITEMS, _FormTab, _combo, _spin
 from ..engine.dmoney import c2
 
-TEAL = "#0e6a60"
+TEAL = "#c4302b"          # the accent: QuantiSheet red since Dec 29 (name kept)
 
 
 def tok():
