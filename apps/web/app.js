@@ -252,7 +252,9 @@
     "=": "Equals", "%": "Percent", "\u00b1": "Plus or minus", ".": "Point", "(": "Open bracket", ")": "Close bracket",
     "ft": "Feet", "in": "Inches", "/": "Fraction", "yd": "Yards", "m": "Metres", "sq": "Squared", "pow": "To the power of",
     "sqrt": "Square root", "cbrt": "Cube root", "fact": "Factorial", "inv": "One over", "tenx": "Ten to the power of",
-    "pi": "Pi", "asin": "Inverse sine", "acos": "Inverse cosine", "atan": "Inverse tangent", "ans": "Last answer" };
+    "pi": "Pi", "asin": "Inverse sine", "acos": "Inverse cosine", "atan": "Inverse tangent", "ans": "Last answer",
+    "mm": "Millimetres", "M+": "Memory add", "MR": "Memory recall", "MC": "Memory clear", "oc": "On-center spacing",
+    "hip": "Hip or valley rafter", "bdft": "Board feet", "diag": "Diagonal" };
   function buildKeys(box, rows, labels) {
     if (box.dataset.built) return;
     for (const row of rows) for (const k of row) {
@@ -266,8 +268,13 @@
     box.dataset.built = "1";
   }
   const FT_FNS = new Set(["ft", "in", "/", "yd", "m", "(", ")"]);
-  const isFt = () => padMode === "ftin";
-  const padFn = (n) => (isFt() ? "ftin_" : "keypad_") + n;
+  // the Construction keypad (Dec 29): units like Feet-Inch, plus the
+  // store-and-solve keys
+  const CON_UNITS = new Set(["ft", "in", "/", "yd", "m", "mm", "oc", "sq", "sqrt", "M+", "MR", "MC"]);
+  const CON_SOLVE = new Set(["rise", "run", "diag", "pitch", "hip", "jack", "stair", "circle", "arc", "bdft", "weight", "studs"]);
+  const isCon = () => padMode === "con";
+  const isFt = () => padMode === "ftin" || isCon();
+  const padFn = (n) => (isCon() ? "conpad_" : padMode === "ftin" ? "ftin_" : "keypad_") + n;
   function drawKeypad(st) {
     if (st.basic) { buildKeys($("kbasic"), st.basic, st.labels); buildKeys($("ksci"), st.sci, st.labels); }
     if (st.ftin) {
@@ -276,9 +283,21 @@
       const sel = $("kdenom");
       if (!sel.options.length) for (const d of st.denoms) { const o = document.createElement("option"); o.value = "1/" + d; o.textContent = "1/" + d + "\u2033"; sel.appendChild(o); }
     }
+    if (st.con) {
+      buildKeys($("kcon"), st.con, st.conlabels);
+      $("kcon").querySelectorAll("button").forEach((b) => {
+        if (CON_SOLVE.has(b.dataset.k)) b.className = "solve";
+        else if (CON_UNITS.has(b.dataset.k)) b.className = "fn";
+      });
+      const sel = $("kdenom");
+      if (!sel.options.length) for (const d of st.denoms) { const o = document.createElement("option"); o.value = "1/" + d; o.textContent = "1/" + d + "\u2033"; sel.appendChild(o); }
+    }
     $("ksci").hidden = padMode !== "sci";
     $("kbasic").hidden = isFt();
-    $("kftin").hidden = !isFt();
+    $("kftin").hidden = padMode !== "ftin";
+    $("kcon").hidden = !isCon();
+    $("keypad").classList.toggle("conmode", isCon());
+    drawSolved(isCon() ? st : null);
     $("angle").hidden = padMode !== "sci";
     $("kdenom").hidden = !isFt();
     if (isFt() && st.denom) $("kdenom").value = "1/" + st.denom;
@@ -309,6 +328,35 @@
       h.appendChild(d);
     }
     document.title = "Calculator - QuantiCalc";
+  }
+  // what the Construction keys have stored, and the last solve's results
+  // with the steps that got them
+  function drawSolved(st) {
+    const strip = $("kstored"), box = $("ksolved");
+    strip.textContent = ""; box.textContent = "";
+    if (!st) { strip.hidden = true; box.hidden = true; return; }
+    const items = (st.stored || []).map(([k, v]) => k + " " + v);
+    if (st.memory) items.push("M " + st.memory);
+    strip.textContent = items.length ? items.join("  \u00b7  ") : "Type a value and press Rise, Run, Diag or Pitch to store it; press a key with nothing typed to solve it.";
+    strip.hidden = false;
+    const s = st.solved;
+    if (!s) { box.hidden = true; return; }
+    const h = document.createElement("b"); h.textContent = s.title; box.appendChild(h);
+    const t = document.createElement("table");
+    for (const [a, b] of s.rows) {
+      const tr = document.createElement("tr");
+      const td1 = document.createElement("td"); td1.textContent = a;
+      const td2 = document.createElement("td"); td2.textContent = b;
+      tr.append(td1, td2); t.appendChild(tr);
+    }
+    box.appendChild(t);
+    if (s.steps && s.steps.length) {
+      const w = document.createElement("b"); w.textContent = "How it's worked out"; box.appendChild(w);
+      const ol = document.createElement("ol");
+      for (const x of s.steps) { const li = document.createElement("li"); li.textContent = x; ol.appendChild(li); }
+      box.appendChild(ol);
+    }
+    box.hidden = false;
   }
   function press(k) { return call(padFn("press"), { key: k }).then(draw); }
   function openKeypad() { call(padFn("open")).then((st) => { draw(st); window.scrollTo(0, 0); }); }
@@ -479,7 +527,7 @@
   }
   function currentTitle() {
     if (!state) return "";
-    if (state.page === "keypad") return isFt() ? "Feet-Inch" : "Calculator";
+    if (state.page === "keypad") return isCon() ? "Construction" : isFt() ? "Feet-Inch" : "Calculator";
     if (state.page === "more") return state.title || "";
     return (state.tabs || [])[state.tab] || "";
   }
