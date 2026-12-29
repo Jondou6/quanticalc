@@ -76,6 +76,17 @@ def store_logos(out):
         _image(w, h, share, bg).save(os.path.join(out, name + ".png"))
 
 
+def version():
+    """QuantiCalc's version, read from quanticalc/__init__.py (no import:
+    CI on Windows runs this without the package installed)."""
+    import re
+    with open(os.path.join(ROOT, "quanticalc", "__init__.py"), encoding="utf-8") as f:
+        m = re.search(r'__version__\s*=\s*"([^"]+)"', f.read())
+    if not m:
+        raise SystemExit("no __version__ in quanticalc/__init__.py")
+    return m.group(1)
+
+
 def msix_version(v):
     """0.6.5 -> 0.6.5.0: four parts, the last 0 (the Store keeps it)."""
     parts = [int(p) for p in v.split(".")[:3]]
@@ -126,7 +137,7 @@ def manifest(version, arch, name=NAME, publisher=PUBLISHER):
 def layout(app, arch, out, name=NAME, publisher=PUBLISHER):
     """APP plus the tile images and the manifest, ready for makepri and
     makeappx."""
-    from quanticalc import __version__
+    __version__ = version()
     if arch not in ("x64", "arm64"):
         raise SystemExit("ARCH: x64 or arm64")
     if not os.path.isfile(os.path.join(app, "QuantiCalc.exe")):
