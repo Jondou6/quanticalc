@@ -46,4 +46,10 @@ def test_red_only():
     assert g.off_brand("0e6a60") and g.off_brand("2f9e44") and g.off_brand("1c7ed6")
     assert not g.off_brand("c4302b") and not g.off_brand("1b1c1f") and not g.off_brand("fff")
     assert not g.off_brand("f59f00") and not g.off_brand("8d6e63")
+    # rgb()/rgba() and hsl() too: the teal focus glow of Dec 29
+    assert g.off_brand_rgb(61, 187, 169) and not g.off_brand_rgb(255, 107, 97)
+    assert not g.off_brand_rgb(0, 0, 0)
+    assert g.off_brand_hsl(174, 50, 48) and not g.off_brand_hsl(4, 75, 47)
+    assert g.RGB.search("box-shadow:0 0 0 3px rgba(61,187,169,.25)")
+    assert g.HSL.search("color: hsl(210deg 60% 50%)")
     assert g.check_colors() == []
