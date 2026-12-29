@@ -202,10 +202,12 @@ jobs:
       - name: The test build - unzip and run QuantiCalc.exe
         shell: bash
         run: |
-          mkdir -p out
-          cp -r build/win QuantiCalc
-          7z a out/QuantiCalc-Windows-Tablet.zip QuantiCalc > /dev/null
-          rm -rf QuantiCalc
+          # in a temp folder: Windows ignores letter case, so a QuantiCalc
+          # folder here would be the repo's own quanticalc package
+          mkdir -p out "$RUNNER_TEMP/zip"
+          cp -r build/win "$RUNNER_TEMP/zip/QuantiCalc"
+          7z a out/QuantiCalc-Windows-Tablet.zip "$RUNNER_TEMP/zip/QuantiCalc" > /dev/null
+          rm -rf "$RUNNER_TEMP/zip"
       - name: MSIX packages (x64, Arm64) and the Store bundle
         run: |
           $kit = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64" -Directory | Sort-Object Name | Select-Object -Last 1).FullName
