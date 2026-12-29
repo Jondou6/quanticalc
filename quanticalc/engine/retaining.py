@@ -256,7 +256,7 @@ def concrete(length_ft, exposed_in, stem_t=8.0, below_in=12.0,
 def section(r, fmt, colors=None):
     """A cross-section: wall, footing or base, drainage stone, grade."""
     c = {"wall": "#868e96", "conc": "#adb5bd", "stone": "#e9c46a",
-         "soil": "#8d6e63", "text": "currentColor", "grid": "#e5473d"}
+         "soil": "#8d6e63", "text": "currentColor", "grid": "#2f9e44"}
     c.update(colors or {})
     if r["type"] == "srw":
         wall_w, wall_h = r["block_d"], r["total"]
