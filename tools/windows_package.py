@@ -22,7 +22,12 @@ sys.path.insert(0, ROOT)
 ICON = os.path.join(ROOT, "assets", "icon-1024.png")
 NAME = "AllstateServicesLLC.QuantiCalc"          # placeholder until Partner Center
 PUBLISHER = "CN=Allstate Services LLC"           # placeholder until Partner Center
-PUBLISHER_DISPLAY = "Allstate Services LLC"
+# Must match the Partner Center account's publisher display name exactly or
+# the Store rejects the package (Dec 30: 0.6.9 was rejected for "Allstate
+# Services LLC"). Store manifest only: the app itself says Allstate Services
+# LLC (About, copyright, website). tools/guardrails.py and the CI windows-store
+# job both fail if this changes.
+PUBLISHER_DISPLAY = "Jon Dougherty"
 DISPLAY = "QuantiCalc"
 DESCRIPTION = "Construction calculators: concrete, block, framing, stairs, ramps and more"
 BG = "#1b1c1f"                                    # the app's own dark background

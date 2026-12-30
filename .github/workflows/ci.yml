@@ -219,6 +219,11 @@ jobs:
             $lay = "$env:RUNNER_TEMP\layout-$arch"
             python tools/windows_package.py layout build\win $arch $lay --name $env:MSIX_IDENTITY_NAME --publisher $env:MSIX_PUBLISHER
             if ($LASTEXITCODE) { exit 1 }
+            # the Store rejects a package whose publisher display name isn't
+            # the Partner Center account's (0.6.9, Dec 30)
+            [xml]$mf = Get-Content "$lay\AppxManifest.xml"
+            $pdn = $mf.Package.Properties.PublisherDisplayName
+            if ($pdn -ne 'Jon Dougherty') { Write-Output "::error::PublisherDisplayName is '$pdn', Partner Center needs 'Jon Dougherty'"; exit 1 }
             # the tile images' index (scales, plated and unplated), from the
             # images and manifest alone
             $pri = "$env:RUNNER_TEMP\pri-$arch"

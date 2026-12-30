@@ -26,7 +26,10 @@ def test_manifest():
     app = doc.getElementsByTagName("Application")[0]
     assert app.getAttribute("Executable") == "QuantiCalc.exe"
     assert app.getAttribute("EntryPoint") == "Windows.FullTrustApplication"
-    assert "Allstate Services LLC" in m and "runFullTrust" in m
+    assert "runFullTrust" in m
+    # the Partner Center account's publisher display name, exactly
+    assert doc.getElementsByTagName("PublisherDisplayName")[0].firstChild.data == "Jon Dougherty"
+    assert wp.msix_version("0.6.10") == "0.6.10.0"
     # no blue anywhere: the splash is the app's own dark background
     assert 'BackgroundColor="#1b1c1f"' in m
 

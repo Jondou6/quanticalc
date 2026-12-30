@@ -1,6 +1,6 @@
 # QuantiCalc for Windows: Microsoft Store listing
 
-Publisher: Allstate Services LLC. For chief-of-staff to enter in Partner Center.
+Publisher (Store only): Jon Dougherty, the Partner Center account's publisher display name. The MSIX's PublisherDisplayName must match it exactly; CI fails otherwise. The app itself still says Allstate Services LLC.
 
 ## Product
 
