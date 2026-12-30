@@ -386,9 +386,12 @@ jobs:
 
   ios:
     needs: test
-    # Xcode 27 / the iOS 27 SDK (App Store Connect requires it from April 2027;
-    # macos-latest still defaults to Xcode 26)
-    runs-on: xcode-27
+    # A GitHub-hosted Mac (Dec 29: the custom "xcode-27" label was never
+    # picked up - "The job was not acquired by Runner of type hosted even
+    # after multiple attempts" on v0.6.8 - so iOS never built). The newest
+    # Xcode on the image is selected below: the App Store takes the iOS 26
+    # SDK until April 2027, and the iOS 27 SDK from then.
+    runs-on: macos-latest
     defaults:
       run:
         working-directory: apps/mobile
@@ -407,12 +410,14 @@ jobs:
           path: .cache
           key: pyodide-0.29.5
       - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
-      - name: Xcode 27 and the iOS 27 SDK
+      - name: The newest Xcode on the runner (the iOS 26 SDK or later)
         run: |
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XC" ] && sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
           SDK=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "iOS SDK $SDK"
-          [ "${SDK%%.*}" -ge 27 ] || { echo "::error::iOS SDK $SDK is older than 27"; exit 1; }
+          [ "${SDK%%.*}" -ge 26 ] || { echo "::error::iOS SDK $SDK is older than 26"; exit 1; }
       - run: npm ci
       - run: python3 ../../tools/build_web.py --app www
       - run: npx cap sync ios
@@ -491,7 +496,7 @@ jobs:
     # Mac App Store" profile are set; then a tag uploads it to App Store
     # Connect, as the iOS job does.
     needs: test
-    runs-on: xcode-27
+    runs-on: macos-latest          # GitHub-hosted (see the ios job)
     timeout-minutes: 40
     defaults:
       run:
@@ -511,6 +516,14 @@ jobs:
           path: .cache
           key: pyodide-0.29.5
       - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
+      - name: The newest Xcode on the runner (the iOS 26 SDK or later)
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XC" ] && sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $SDK"
+          [ "${SDK%%.*}" -ge 26 ] || { echo "::error::iOS SDK $SDK is older than 26"; exit 1; }
       - run: npm ci
       - run: python3 ../../tools/build_web.py --app www
       - run: npx cap sync ios
@@ -572,8 +585,14 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=macOS,variant=Mac Catalyst' -archivePath "$RUNNER_TEMP/QuantiCalc-Mac.xcarchive" \
             MARKETING_VERSION="$QC_VERSION_NAME" CURRENT_PROJECT_VERSION="${{ github.run_number }}" archive
+          # the installer certificate by the name it has in the keychain
+          # ("3rd Party Mac Developer Installer" or "Mac Installer Distribution")
+          INST=$(security find-identity -v | grep -o '"[^"]*Installer[^"]*"' | head -1 | tr -d '"' | sed 's/:.*//')
+          echo "installer certificate: ${INST:-none found}"
+          cp ../ExportOptions-Mac.plist "$RUNNER_TEMP/export-mac.plist"
+          [ -n "$INST" ] && plutil -replace installerSigningCertificate -string "$INST" "$RUNNER_TEMP/export-mac.plist"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/QuantiCalc-Mac.xcarchive" \
-            -exportOptionsPlist ../ExportOptions-Mac.plist -exportPath "$RUNNER_TEMP/export-mac"
+            -exportOptionsPlist "$RUNNER_TEMP/export-mac.plist" -exportPath "$RUNNER_TEMP/export-mac"
           cp "$RUNNER_TEMP"/export-mac/*.pkg ../../QuantiCalc-MacAppStore.pkg
       - name: Upload to App Store Connect (tags only)
         if: env.MAC_SIGN == 'true' && startsWith(github.ref, 'refs/tags/v')
@@ -589,7 +608,7 @@ jobs:
 
   release:
     # The draft doesn't wait on iOS (Dec 23): GitHub sometimes can't start an
-    # xcode-27 runner and cancels the job after 15 minutes, which used to skip
+    # macOS runner and cancels the job after 15 minutes, which used to skip
     # the whole draft. The iOS build goes to TestFlight from its own job;
     # re-run just that job ("Re-run failed jobs") when it happens.
     # Nor on the Mac app (Dec 24), for the same reason: re-run failed jobs
