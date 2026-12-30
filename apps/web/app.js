@@ -604,7 +604,25 @@
     call("units", { u: b.dataset.u }).then(draw);
   }));
   $("copy").addEventListener("click", () => copyText($("copy"), withShort(state && state.text)));
-  $("print").addEventListener("click", () => window.print());
+  // Print / PDF: the iPhone, iPad and Android web views ignore
+  // window.print() (Dec 30), so the apps open their system print screen,
+  // which also saves a PDF; browsers and the Windows app print as usual
+  function printPage() {
+    const C = window.Capacitor;
+    try {
+      if (C && C.isNativePlatform && C.isNativePlatform()) {
+        const P = C.registerPlugin ? C.registerPlugin("QCPrint") : (C.Plugins || {}).QCPrint;
+        if (P && P.print) {
+          P.print({ name: document.title || "QuantiCalc" }).catch(() => {
+            alert("Printing isn't available on this device.");
+          });
+          return;
+        }
+      }
+    } catch (e) { /* fall through to the browser's print */ }
+    window.print();
+  }
+  $("print").addEventListener("click", printPage);
 
   const VERSION = document.querySelector('script[src^="app.js"]').src.split("v=")[1] || "";
 
