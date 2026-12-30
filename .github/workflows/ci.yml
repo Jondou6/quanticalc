@@ -61,19 +61,18 @@ jobs:
           - os: windows-latest
             icon: assets/icon.ico
             name: Windows
-          - os: macos-latest
-            icon: assets/icon-1024.png
-            name: Mac
+          # the Mac app is the desktop-mac job (Dec 30): a queued Mac runner
+          # mustn't hold up the Windows and Linux apps or the release
           # not ubuntu-latest: an app built there needs that system's newest
           # glibc and won't start on the Linux most people have
           - os: ubuntu-22.04
             icon: assets/icon-1024.png
             name: Linux
     runs-on: ${{ matrix.os }}
-    env:
+    env: &desktop_env
       QT_QPA_PLATFORM: offscreen
       MAC_SIGN: ${{ secrets.MACOS_CERT_P12_BASE64 != '' && secrets.ASC_KEY_P8_BASE64 != '' }}
-    steps:
+    steps: &desktop_steps
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -157,6 +156,22 @@ jobs:
           name: quanticalc-desktop-${{ matrix.name }}
           retention-days: 1
           path: QuantiCalc-${{ matrix.name }}.*
+
+  desktop-mac:
+    # The Mac desktop app (Dec 30): the desktop job's steps on a Mac, as its
+    # own job so a macOS runner shortage can't hold up the Windows, Linux,
+    # Android, snap and web release. release-mac adds it to the draft.
+    needs: test
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            icon: assets/icon-1024.png
+            name: Mac
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env: *desktop_env
+    steps: *desktop_steps
 
   windows-store:
     # QuantiCalc for Windows (Dec 29, Jon: "Build a separate app for
@@ -391,12 +406,12 @@ jobs:
 
   ios:
     needs: test
-    # A GitHub-hosted Mac (Dec 29: the custom "xcode-27" label was never
-    # picked up - "The job was not acquired by Runner of type hosted even
-    # after multiple attempts" on v0.6.8 - so iOS never built). The newest
-    # Xcode on the image is selected below: the App Store takes the iOS 26
-    # SDK until April 2027, and the iOS 27 SDK from then.
-    runs-on: macos-latest
+    # Jon's rule (Dec 30): Apple builds use Xcode 27 and the iOS 27 SDK,
+    # never below. GitHub's "xcode-27" image is the only hosted one with it;
+    # when macOS runners are short GitHub can't start it ("not acquired")
+    # and the job is cancelled - re-run it later. Nothing else waits on it.
+    runs-on: xcode-27
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: apps/mobile
@@ -415,14 +430,22 @@ jobs:
           path: .cache
           key: pyodide-0.29.5
       - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
-      - name: The newest Xcode on the runner (the iOS 26 SDK or later)
+      - name: The newest Xcode 27 (Jon, Dec 30 - Xcode 27 and the iOS 27 SDK, never below)
         run: |
-          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
-          [ -n "$XC" ] && sudo xcode-select -s "$XC/Contents/Developer"
+          # never a beta: App Store Connect refuses beta builds (a release
+          # candidate is fine)
+          XC=$(for a in /Applications/Xcode*.app; do
+                 [[ "$a" == *[Bb]eta* ]] && continue
+                 v=$(defaults read "$a/Contents/Info" CFBundleShortVersionString 2>/dev/null) && echo "$v $a"
+               done | awk '$1 ~ /^27/' | sort -V | tail -1 | cut -d' ' -f2-)
+          [ -n "$XC" ] || { echo "::error::no Xcode 27 on this runner"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
+          XV=$(xcodebuild -version | awk 'NR==1{print $2}')
+          [ "${XV%%.*}" -ge 27 ] || { echo "::error::Xcode $XV is older than 27"; exit 1; }
           SDK=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "iOS SDK $SDK"
-          [ "${SDK%%.*}" -ge 26 ] || { echo "::error::iOS SDK $SDK is older than 26"; exit 1; }
+          [ "${SDK%%.*}" -ge 27 ] || { echo "::error::iOS SDK $SDK is older than 27"; exit 1; }
       - run: npm ci
       - run: python3 ../../tools/build_web.py --app www
       - run: npx cap sync ios
@@ -501,7 +524,7 @@ jobs:
     # Mac App Store" profile are set; then a tag uploads it to App Store
     # Connect, as the iOS job does.
     needs: test
-    runs-on: macos-latest          # GitHub-hosted (see the ios job)
+    runs-on: xcode-27              # Xcode 27 (see the ios job)
     timeout-minutes: 40
     defaults:
       run:
@@ -521,14 +544,22 @@ jobs:
           path: .cache
           key: pyodide-0.29.5
       - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
-      - name: The newest Xcode on the runner (the iOS 26 SDK or later)
+      - name: The newest Xcode 27 (Jon, Dec 30 - Xcode 27 and the iOS 27 SDK, never below)
         run: |
-          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
-          [ -n "$XC" ] && sudo xcode-select -s "$XC/Contents/Developer"
+          # never a beta: App Store Connect refuses beta builds (a release
+          # candidate is fine)
+          XC=$(for a in /Applications/Xcode*.app; do
+                 [[ "$a" == *[Bb]eta* ]] && continue
+                 v=$(defaults read "$a/Contents/Info" CFBundleShortVersionString 2>/dev/null) && echo "$v $a"
+               done | awk '$1 ~ /^27/' | sort -V | tail -1 | cut -d' ' -f2-)
+          [ -n "$XC" ] || { echo "::error::no Xcode 27 on this runner"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
+          XV=$(xcodebuild -version | awk 'NR==1{print $2}')
+          [ "${XV%%.*}" -ge 27 ] || { echo "::error::Xcode $XV is older than 27"; exit 1; }
           SDK=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "iOS SDK $SDK"
-          [ "${SDK%%.*}" -ge 26 ] || { echo "::error::iOS SDK $SDK is older than 26"; exit 1; }
+          [ "${SDK%%.*}" -ge 27 ] || { echo "::error::iOS SDK $SDK is older than 27"; exit 1; }
       - run: npm ci
       - run: python3 ../../tools/build_web.py --app www
       - run: npx cap sync ios
@@ -622,7 +653,9 @@ jobs:
     if: >-
       always() && startsWith(github.ref, 'refs/tags/v') &&
       needs.web.result == 'success' && needs.android.result == 'success'
-    needs: [web, desktop, android, ios, windows-store, snap]
+    # Nothing from Apple (Dec 30): ios and mac-catalyst go to App Store
+    # Connect from their own jobs, and release-mac adds the Mac app.
+    needs: [web, desktop, android, windows-store, snap]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -656,7 +689,6 @@ jobs:
         run: |
           mkdir -p out; ls -la out; cd out
           if [ -f QuantiCalc-Windows.zip ] && [ -f QuantiCalc-Linux.tar.gz ] && [ -f QuantiCalc-Android.apk ]; then exit 0; fi
-          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && [ -f QuantiCalc-Mac.zip ]; then exit 0; fi
           echo "::error::an app is missing"; exit 1
       # a draft: leave it unpublished. The Play bundle is for the Play Console;
       # the iOS build goes to TestFlight
@@ -667,7 +699,6 @@ jobs:
           generate_release_notes: true
           files: |
             out/QuantiCalc-Windows.zip
-            out/QuantiCalc-Mac.zip
             out/QuantiCalc-Linux.tar.gz
             out/QuantiCalc-Android.apk
             out/QuantiCalc-Android-Play.aab
@@ -681,5 +712,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
-            --jq '.artifacts[] | select(.name != "quanticalc-web") | .id' |
+            --jq '.artifacts[] | select(.name != "quanticalc-web" and .name != "quanticalc-desktop-Mac") | .id' |
+            while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; done
+
+  release-mac:
+    # The Mac desktop app joins the draft when its job finishes (Dec 30),
+    # before or after the rest; "Re-run failed jobs" if it was never started.
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.release.result == 'success' && needs.desktop-mac.result == 'success'
+    needs: [release, desktop-mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: quanticalc-desktop-Mac
+          path: out
+      - name: Add it to the draft, then delete the built app from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" out/QuantiCalc-Mac.zip --clobber -R "$GITHUB_REPOSITORY"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name == "quanticalc-desktop-Mac") | .id' |
             while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; done
