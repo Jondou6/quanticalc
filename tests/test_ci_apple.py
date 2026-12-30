@@ -12,6 +12,7 @@ def test_apple_builds_use_xcode_27():
         job = JOBS[name]
         assert job["runs-on"] == "xcode-27"
         runs = "\n".join(s.get("run", "") for s in job["steps"])
+        assert "*[Bb]eta*) continue" in runs
         assert '[ "${SDK%%.*}" -ge 27 ]' in runs and '[ "${XV%%.*}" -ge 27 ]' in runs
 
 

@@ -432,7 +432,10 @@ jobs:
       - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
       - name: The newest Xcode 27 (Jon, Dec 30 - Xcode 27 and the iOS 27 SDK, never below)
         run: |
+          # never a beta: App Store Connect refuses beta builds (a release
+          # candidate is fine)
           XC=$(for a in /Applications/Xcode*.app; do
+                 case "$a" in *[Bb]eta*) continue;; esac
                  v=$(defaults read "$a/Contents/Info" CFBundleShortVersionString 2>/dev/null) && echo "$v $a"
                done | awk '$1 ~ /^27/' | sort -V | tail -1 | cut -d' ' -f2-)
           [ -n "$XC" ] || { echo "::error::no Xcode 27 on this runner"; ls -d /Applications/Xcode*.app; exit 1; }
@@ -543,7 +546,10 @@ jobs:
       - run: echo "QC_VERSION_NAME=$(python3 -c 'import sys; sys.path.insert(0, "../.."); import quanticalc; print(quanticalc.__version__)')" >> "$GITHUB_ENV"
       - name: The newest Xcode 27 (Jon, Dec 30 - Xcode 27 and the iOS 27 SDK, never below)
         run: |
+          # never a beta: App Store Connect refuses beta builds (a release
+          # candidate is fine)
           XC=$(for a in /Applications/Xcode*.app; do
+                 case "$a" in *[Bb]eta*) continue;; esac
                  v=$(defaults read "$a/Contents/Info" CFBundleShortVersionString 2>/dev/null) && echo "$v $a"
                done | awk '$1 ~ /^27/' | sort -V | tail -1 | cut -d' ' -f2-)
           [ -n "$XC" ] || { echo "::error::no Xcode 27 on this runner"; ls -d /Applications/Xcode*.app; exit 1; }
