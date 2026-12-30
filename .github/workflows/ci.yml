@@ -585,8 +585,14 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=macOS,variant=Mac Catalyst' -archivePath "$RUNNER_TEMP/QuantiCalc-Mac.xcarchive" \
             MARKETING_VERSION="$QC_VERSION_NAME" CURRENT_PROJECT_VERSION="${{ github.run_number }}" archive
+          # the installer certificate by the name it has in the keychain
+          # ("3rd Party Mac Developer Installer" or "Mac Installer Distribution")
+          INST=$(security find-identity -v | grep -o '"[^"]*Installer[^"]*"' | head -1 | tr -d '"' | sed 's/:.*//')
+          echo "installer certificate: ${INST:-none found}"
+          cp ../ExportOptions-Mac.plist "$RUNNER_TEMP/export-mac.plist"
+          [ -n "$INST" ] && plutil -replace installerSigningCertificate -string "$INST" "$RUNNER_TEMP/export-mac.plist"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/QuantiCalc-Mac.xcarchive" \
-            -exportOptionsPlist ../ExportOptions-Mac.plist -exportPath "$RUNNER_TEMP/export-mac"
+            -exportOptionsPlist "$RUNNER_TEMP/export-mac.plist" -exportPath "$RUNNER_TEMP/export-mac"
           cp "$RUNNER_TEMP"/export-mac/*.pkg ../../QuantiCalc-MacAppStore.pkg
       - name: Upload to App Store Connect (tags only)
         if: env.MAC_SIGN == 'true' && startsWith(github.ref, 'refs/tags/v')
