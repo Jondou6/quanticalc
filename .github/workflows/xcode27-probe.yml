@@ -1,0 +1,14 @@
+name: xcode-27 probe
+on:
+  push:
+    branches: [claude/store-publisher-xcode27]
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sw_vers
+          ls -d /Applications/Xcode*.app
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
