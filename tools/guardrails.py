@@ -228,6 +228,23 @@ def check_colors():
     return hits
 
 
+STORE_PUBLISHER = "Jon Dougherty"     # the Partner Center account's display name
+
+
+def check_store_publisher():
+    """The Microsoft Store rejects an MSIX whose PublisherDisplayName isn't
+    the Partner Center account's (Dec 30, 0.6.9). Store manifest only."""
+    import xml.dom.minidom
+    sys.path.insert(0, str(ROOT / "tools"))
+    import windows_package as wp
+    doc = xml.dom.minidom.parseString(wp.manifest("1.0.0", "x64"))
+    got = doc.getElementsByTagName("PublisherDisplayName")[0].firstChild.data
+    if got != STORE_PUBLISHER:
+        return [f"tools/windows_package.py: PublisherDisplayName is {got!r}, "
+                f"Partner Center needs {STORE_PUBLISHER!r}"]
+    return []
+
+
 def main(argv=None):
     files = tracked()
     names = os.environ.get("BLOCKED_NAMES", "")
@@ -239,6 +256,7 @@ def main(argv=None):
     results["secrets"] = check_secrets(files)
     results["public"] = check_public()
     results["brand"] = check_brand()
+    results["store publisher"] = check_store_publisher()
     bad = 0
     for k, hits in results.items():
         print(f"{k}: {'ok' if not hits else 'FAILED'}")
