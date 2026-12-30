@@ -71,6 +71,7 @@ construction calculator, concrete calculator, feet inch calculator, stair calcul
 | screenshots/03-ramp.png | 1920 × 1200 | ADA ramps: runs, landings, handrails and a drawing |
 | screenshots/04-feet-inch.png | 1920 × 1200 | Feet-inch-fraction math on a big touch keypad |
 | screenshots/05-retaining-portrait.png | 1200 × 1920 | Retaining walls in portrait |
+| screenshots/06-construction.png | 1920 × 1200 | The Construction calculator: hip rafter from the stored run and pitch |
 
 All of them use the red Quanti tile; none is blue.
 

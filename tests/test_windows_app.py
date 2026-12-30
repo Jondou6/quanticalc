@@ -59,7 +59,7 @@ def test_store_listing_is_ready():
               "Store-poster-720x1080.png", "listing.md"):
         assert os.path.isfile(os.path.join(store, f)), f
     shots = sorted(os.listdir(os.path.join(store, "screenshots")))
-    assert 3 <= len(shots) <= 5
+    assert 3 <= len(shots) <= 10                  # the Store takes up to 10
     from PIL import Image
     for s in shots:
         with Image.open(os.path.join(store, "screenshots", s)) as im:
@@ -111,3 +111,12 @@ def test_snap():
         assert im.size == (512, 512)
     desk = open(os.path.join(ROOT, "snap", "gui", "quanticalc.desktop"), encoding="utf-8").read()
     assert "Icon=${SNAP}/meta/gui/quanticalc.png" in desk and "Exec=quanticalc" in desk
+
+
+def test_ios_store_screenshots():
+    """The App Store's iPhone 6.9" and iPad 13" sizes (Dec 30)."""
+    from PIL import Image
+    d = os.path.join(ROOT, "apps", "mobile", "store", "ios", "screenshots")
+    sizes = {f: Image.open(os.path.join(d, f)).size for f in os.listdir(d)}
+    assert sizes["iphone-6.9-construction.png"] == (1320, 2868)
+    assert sizes["ipad-13-construction.png"] == (2064, 2752)
