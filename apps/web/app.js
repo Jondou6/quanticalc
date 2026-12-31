@@ -34,11 +34,15 @@
   // a calculator's own drawing (Stairs): only drawing elements and their
   // geometry and paint attributes are kept
   const SVG_OK = new Set(["svg", "g", "path", "line", "rect", "polyline", "polygon", "circle", "text"]);
-  const SVG_ATTR = /^(viewBox|width|height|x|y|x1|y1|x2|y2|cx|cy|r|d|points|fill|fill-opacity|stroke|stroke-width|stroke-dasharray|font-size|font-family|text-anchor|role|aria-label|xmlns)$/;
+  const SVG_ATTR = /^(viewBox|width|height|x|y|x1|y1|x2|y2|cx|cy|r|d|points|fill|fill-opacity|stroke|stroke-width|stroke-dasharray|font-size|font-family|font-weight|text-anchor|role|aria-label|xmlns)$/;
+  // the view picked on a drawing with several (Side / Plan / 3D), kept
+  // while you change the numbers
+  let drawView = "";
   function drawSvg(svg) {
     const box = $("drawing");
     box.textContent = "";
     box.hidden = !svg;
+    $("calc").classList.toggle("hasdraw", !!svg);
     if (!svg) return;
     for (const part of svg.split("</svg>").filter((p) => p.trim())) {
       const doc = new DOMParser().parseFromString(part + "</svg>", "image/svg+xml");
@@ -55,6 +59,28 @@
       walk(root);
       box.appendChild(document.importNode(root, true));
     }
+    const views = [...box.querySelectorAll("svg")];
+    if (views.length < 2) return;
+    const name = (v) => (v.getAttribute("aria-label") || "").replace(/ view$/i, "");
+    if (!views.some((v) => name(v) === drawView)) drawView = name(views[0]);
+    const bar = document.createElement("div");
+    bar.className = "views";
+    bar.setAttribute("role", "tablist");
+    const show = () => {
+      views.forEach((v) => v.classList.toggle("off", name(v) !== drawView));
+      [...bar.children].forEach((b) => {
+        b.classList.toggle("on", b.textContent === drawView);
+        b.setAttribute("aria-selected", b.textContent === drawView);
+      });
+    };
+    for (const v of views) {
+      const b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "tab"); b.textContent = name(v);
+      b.addEventListener("click", () => { drawView = name(v); show(); });
+      bar.appendChild(b);
+    }
+    box.prepend(bar);
+    show();
   }
 
   function safeHtml(html) {

@@ -69,11 +69,44 @@ def test_opening_and_space_checks():
 
 
 def test_drawing():
-    svg = st.diagram(st.plan(106.5))
-    assert svg.startswith("<svg") and svg.count("<svg") == 1
-    assert "headroom" in svg and "Opening" in svg
-    two = st.diagram(st.plan(120, layout="L"))
-    assert two.count("<svg") == 2 and "Plan:" in two
+    # Dec 31: side, plan and 3D for every layout, each marked QuantiCalc
+    for kw in ({}, {"landings_wanted": 1}, {"layout": "L"}, {"layout": "U"},
+               {"code": "ibc", "width": 48, "landings_wanted": 2}):
+        svg = st.diagram(st.plan(120 if "code" not in kw else 168, **kw))
+        assert svg.startswith("<svg") and svg.count("<svg") == 3
+        for view in ("Side view", "Plan view", "3D view"):
+            assert f'aria-label="{view}"' in svg
+        assert svg.count("Made with QuantiCalc") == 3
+        assert "headroom" in svg and "Opening" in svg and ">UP<" in svg
+        assert "Plan:" in svg and "3D:" in svg
+
+
+def test_plan_numbers_every_tread_and_sizes_landings():
+    p = st.plan(120, landings_wanted=1)
+    plan = st.plan_view(p)
+    n = sum(f["treads"] for f in p["flights"])
+    for k in range(1, n + 1):
+        assert f">{k}</text>" in plan
+    assert "Landing" in plan and "3' × 3'" in plan
+    assert "14' 8\" long" in plan            # the length with the landing
+    u = st.plan_view(st.plan(120, layout="U"))
+    assert "3' × 6'" in u                   # the U landing spans both flights
+
+
+def test_pieces_fit_the_plan_size():
+    for kw in ({}, {"landings_wanted": 1}, {"layout": "L"}, {"layout": "U"}):
+        p = st.plan(120, **kw)
+        x0, y0, x1, y1 = st._pieces(p)["box"]
+        assert x1 - x0 == pytest.approx(p["length"])
+        assert y1 - y0 == pytest.approx(p["depth"])
+
+
+def test_up_arrow_turns_on_the_landing():
+    p = st.plan(120, layout="U")
+    pc = st._pieces(p)
+    pts = st._walk(pc, p["width"])
+    (lx, ly, la, lb), _ = pc["landings"][0]
+    assert any(abs(x - (lx + la / 2)) < 1e-6 for x, _ in pts)
 
 
 def test_refuses():

@@ -117,6 +117,14 @@ input,select,textarea{font-size:max(16px,1em)}
 /* drawings (Stairs) and Print / PDF (Dec 24) */
 .drawing{margin:12px 0;color:var(--text)}
 .drawing svg{display:block;max-width:100%;height:auto;margin:0 auto 10px}
+/* Dec 31: a drawing with more than one view (Stairs: Side, Plan, 3D) shows
+   one at a time under a switch; print and PDF show them all */
+.views{display:flex;gap:6px;margin:0 0 10px}
+.views button{flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+.views button.on{background:var(--soft);border-color:var(--acc);color:var(--acc-text)}
+.drawing svg.off{display:none}
+.drawing svg{max-height:62vh}
+@media print{.views{display:none!important}.drawing svg.off{display:block!important}#calc{display:flex!important;flex-direction:column}#calc>.calcout{order:1}#calc>.drawing{order:2}#calc>.calcin{order:3}}
 @media print{
   header,.bar,#back,#units,#chips,.actions,#listbtn,#search,footer,.foot{display:none!important}
   body{background:#fff;color:#000}
@@ -146,6 +154,14 @@ main{width:min(1280px,100%)}
 #calc>.chips{grid-column:1/-1}
 #calc>.calcin{grid-column:1;grid-row:2}
 #calc>.calcout{grid-column:2;grid-row:2;min-width:0}
+#calc>.drawing{display:none}
+/* Dec 31 (Jon): a calculator with a drawing shows it big on the left, beside
+   the inputs and the answer */
+#calc.hasdraw:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(380px,460px)}
+#calc.hasdraw>.drawing:not([hidden]){display:block;grid-column:1;grid-row:2/span 2;position:sticky;top:12px;margin-top:0}
+#calc.hasdraw>.drawing svg{max-height:calc(100vh - 140px)}
+#calc.hasdraw>.calcin{grid-column:2;grid-row:2}
+#calc.hasdraw>.calcout{grid-column:2;grid-row:3}
 }
 /* the Construction keypad (Dec 29): six across; the store-and-solve keys
    on top in the red accent's soft tile, the stored values above them, and

@@ -278,14 +278,40 @@ def _fi(inches):
     return feet_inches(inches, 16)
 
 
+COLORS = {"line": "#888", "step": "#2f9e44", "fill": "#2f9e44",
+          "floor": "#999", "text": "currentColor", "warn": "#e03131",
+          "head": "#1c7ed6", "landing": "#1c7ed6"}
+
+
+def _mark(x, y, fs, anchor="end"):
+    """QuantiCalc's mark on every drawing (Dec 31, Jon: in case of a
+    screenshot): small and faint, in a corner."""
+    return (f'<text x="{x:.1f}" y="{y:.1f}" font-size="{fs:.1f}" '
+            f'text-anchor="{anchor}" fill="#888" fill-opacity=".55" '
+            f'font-family="system-ui,sans-serif">Made with QuantiCalc</text>')
+
+
+def _svg_open(x, y, w, h, label):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x:.0f} {y:.0f} '
+            f'{w:.0f} {h:.0f}" width="100%" role="img" aria-label="{label}">')
+
+
 def diagram(p, fmt=None, colors=None):
-    """An SVG elevation of the stair (flights unfolded, landings between
-    them) with the floor above, the stairwell opening and the headroom
-    line; L and U stairs get a plan view beside it. fmt turns inches into
-    the text shown (feet-inches by default)."""
+    """The stair drawn three ways (Dec 31), each its own SVG: the side view
+    (flights unfolded, landings between, the floor above, the opening and
+    headroom), the plan (every tread numbered, the UP arrow, the landings and
+    the overall size) and a 3D view. The apps show one at a time with a
+    Side / Plan / 3D switch, and print all three. fmt turns inches into the
+    text shown (feet-inches by default)."""
+    return side_view(p, fmt, colors) + plan_view(p, fmt, colors) + \
+        iso_view(p, fmt, colors)
+
+
+def side_view(p, fmt=None, colors=None):
+    """The elevation: the steps (flights unfolded, landings between them),
+    the floor above with its opening, the headroom line and dimensions."""
     fmt = fmt or _fi
-    c = {"line": "#888", "step": "#2f9e44", "floor": "#999",
-         "text": "currentColor", "warn": "#e03131", "head": "#1c7ed6"}
+    c = dict(COLORS)
     c.update(colors or {})
     rise, riser, tread = p["rise"], p["riser"], p["tread"]
     land = p["landing_depth"]
@@ -305,147 +331,382 @@ def diagram(p, fmt=None, colors=None):
             x += land
             pts.append((x, y))
     run_end = x
-    margin = max(rise, run_end) * 0.12 + 24
-    floor_y = rise
-    W = run_end + margin * 2 + 36
-    H = rise + p["headroom"] * 0.35 + margin * 2
-    lab_w = max(W, H) / 640 * 22 * 8                # room for "Rise 8' 10-1/2""
-    W += lab_w
-    ox, oy = margin + lab_w, H - margin             # origin: bottom of flight 1
+    fs = max(rise, run_end) / 24                    # text size, in inches
+    sw = fs / 9
+    left = fs * 9                                   # room for "Rise 10' 1/2""
+    over = fs * 3                                   # floor past each end
+    x_min, x_max = -left, run_end + over
+    top = rise + max(p["headroom"] * 0.25, fs * 2.5)
+    y_min, y_max = -fs * 3.2, top                   # dimensions below
 
     def X(v):
-        return ox + v
+        return v
 
     def Y(v):
-        return oy - v
+        return -v
 
-    s = max(W, H) / 640                              # text and stroke scale
-    fs, sw = 22 * s, 2.4 * s
     out = []
-    # the steps
+    # the stair, shaded underneath, and its steps
+    solid = " ".join(f"L{X(a):.1f},{Y(b):.1f}" for a, b in pts[1:])
+    out.append(f'<path d="M{X(0):.1f},{Y(0):.1f} {solid} L{X(run_end):.1f},'
+               f'{Y(0):.1f} Z" fill="{c["fill"]}" fill-opacity=".12" '
+               f'stroke="none"/>')
     path = " ".join(f"{'M' if i == 0 else 'L'}{X(a):.1f},{Y(b):.1f}"
                     for i, (a, b) in enumerate(pts))
     out.append(f'<path d="{path}" fill="none" stroke="{c["step"]}" '
-               f'stroke-width="{sw * 1.6:.1f}"/>')
+               f'stroke-width="{sw * 2.2:.1f}"/>')
     # ground and the floor above with its opening
-    out.append(f'<line x1="{X(-margin * 0.6):.1f}" y1="{Y(0):.1f}" '
-               f'x2="{X(run_end + 24):.1f}" y2="{Y(0):.1f}" '
-               f'stroke="{c["floor"]}" stroke-width="{sw:.1f}"/>')
+    out.append(f'<line x1="{X(-over):.1f}" y1="{Y(0):.1f}" x2="{X(x_max):.1f}" '
+               f'y2="{Y(0):.1f}" stroke="{c["floor"]}" stroke-width="{sw * 1.5:.1f}"/>')
     ft = p["floor_thick"]
     open_len = p["opening"] if p.get("opening") else p["opening_needed"]
     edge = run_end - open_len                       # where the floor stops
-    out.append(f'<rect x="{X(run_end):.1f}" y="{Y(floor_y):.1f}" '
-               f'width="{margin * 0.9:.1f}" height="{ft:.1f}" '
-               f'fill="{c["floor"]}" fill-opacity=".35" stroke="{c["floor"]}" '
-               f'stroke-width="{sw / 2:.1f}"/>')
-    if edge > -margin * 0.6:
-        left = -margin * 0.6
-        out.append(f'<rect x="{X(left):.1f}" y="{Y(floor_y):.1f}" '
-                   f'width="{max(0.0, edge - left):.1f}" height="{ft:.1f}" '
+    out.append(f'<rect x="{X(run_end):.1f}" y="{Y(rise):.1f}" '
+               f'width="{over:.1f}" height="{ft:.1f}" fill="{c["floor"]}" '
+               f'fill-opacity=".35" stroke="{c["floor"]}" stroke-width="{sw:.1f}"/>')
+    if edge > -over:
+        out.append(f'<rect x="{X(-over):.1f}" y="{Y(rise):.1f}" '
+                   f'width="{max(0.0, edge + over):.1f}" height="{ft:.1f}" '
                    f'fill="{c["floor"]}" fill-opacity=".35" '
-                   f'stroke="{c["floor"]}" stroke-width="{sw / 2:.1f}"/>')
-    # headroom line: parallel to the nosings of the top flight
-    top = p["flights"][-1]
-    x0 = run_end - top["run"]
-    y0 = top["base"] + riser
+                   f'stroke="{c["floor"]}" stroke-width="{sw:.1f}"/>')
+    # headroom line: parallel to the nosings of the top flight, up from its
+    # bottom nosing until it meets the underside of the floor above
+    topf = p["flights"][-1]
+    x0 = run_end - topf["run"]
+    y0 = topf["base"] + riser
     hr = p["headroom"]
-    # it runs up from the bottom nosing until it meets the underside of the
-    # floor above: from there to the top the floor has to be open
     slope = riser / tread
-    under = floor_y - ft
+    under = rise - ft
     x_hit = x0 + max(0.0, under - (y0 + hr)) / slope
     x_hit = min(max(x_hit, x0), run_end)
+    dash = f'stroke-dasharray="{fs * 0.5:.1f},{fs * 0.3:.1f}"'
     out.append(f'<line x1="{X(x0):.1f}" y1="{Y(y0 + hr):.1f}" '
                f'x2="{X(x_hit):.1f}" y2="{Y(y0 + hr + (x_hit - x0) * slope):.1f}" '
-               f'stroke="{c["head"]}" stroke-width="{sw:.1f}" '
-               f'stroke-dasharray="{6 * s:.1f},{4 * s:.1f}"/>')
+               f'stroke="{c["head"]}" stroke-width="{sw * 1.3:.1f}" {dash}/>')
     out.append(f'<line x1="{X(x0):.1f}" y1="{Y(y0):.1f}" x2="{X(x0):.1f}" '
                f'y2="{Y(min(y0 + hr, under)):.1f}" stroke="{c["head"]}" '
-               f'stroke-width="{sw / 2:.1f}"/>')
+               f'stroke-width="{sw:.1f}"/>')
 
-    def label(x_, y_, text, anchor="middle", color=None):
-        out.append(f'<text x="{x_:.1f}" y="{y_:.1f}" font-size="{fs:.1f}" '
+    def label(x_, y_, text, anchor="middle", color=None, size=1.0, bold=False):
+        out.append(f'<text x="{x_:.1f}" y="{y_:.1f}" font-size="{fs * size:.1f}" '
                    f'text-anchor="{anchor}" fill="{color or c["text"]}" '
-                   f'font-family="system-ui,sans-serif">{text}</text>')
+                   f'font-family="system-ui,sans-serif"'
+                   f'{" font-weight=\"700\"" if bold else ""}>{text}</text>')
 
-    # dimensions
-    label(X(run_end / 2), Y(0) + fs * 1.6,
+    def dim(x1, y1, x2, y2):
+        out.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" '
+                   f'y2="{y2:.1f}" stroke="{c["line"]}" stroke-width="{sw:.1f}"/>')
+        t = fs * 0.35
+        if y1 == y2:
+            for xx in (x1, x2):
+                out.append(f'<line x1="{xx:.1f}" y1="{y1 - t:.1f}" x2="{xx:.1f}" '
+                           f'y2="{y1 + t:.1f}" stroke="{c["line"]}" stroke-width="{sw:.1f}"/>')
+        else:
+            for yy in (y1, y2):
+                out.append(f'<line x1="{x1 - t:.1f}" y1="{yy:.1f}" x2="{x1 + t:.1f}" '
+                           f'y2="{yy:.1f}" stroke="{c["line"]}" stroke-width="{sw:.1f}"/>')
+
+    # the rise, on the left
+    dx = -fs * 1.2
+    dim(X(dx), Y(0), X(dx), Y(rise))
+    label(X(dx) - fs * 0.5, Y(rise / 2) - fs * 0.15, "Rise", "end", size=0.9)
+    label(X(dx) - fs * 0.5, Y(rise / 2) + fs * 1.0, fmt(rise), "end", bold=True)
+    # the run, underneath
+    dim(X(0), Y(0) + fs * 1.0, X(run_end), Y(0) + fs * 1.0)
+    label(X(run_end / 2), Y(0) + fs * 2.5,
           f"Total run {fmt(p['run'])}" + (f" + {p['landings']} landing"
                                           f"{'s' if p['landings'] > 1 else ''}"
                                           if p["landings"] else ""))
-    label(fs * 0.3, Y(rise / 2), f"Rise {fmt(rise)}", "start")
-    label(X(tread / 2), Y(riser) - fs * 0.6,
-          f"{p['risers']} × {fmt(riser)}", "start")
-    label(X(edge + open_len / 2), Y(floor_y) - fs * 0.6,
-          f"Opening {fmt(open_len)}", "middle",
-          c["warn"] if p.get("opening") and p["opening"] < p["opening_needed"]
-          - 1e-9 else c["head"])
-    label(X(x0) + fs * 0.4, Y(y0 + min(hr, under - y0) / 2),
-          f"{fmt(hr)} headroom", "start", c["head"])
-    # each landing's height, written on it
+    # risers and treads: up in the open space to the left of the first flight
+    n_t = sum(f["treads"] for f in p["flights"])
+    label(X(0), Y(rise * 0.62), f"{p['risers']} risers × {fmt(riser)}", "start")
+    label(X(0), Y(rise * 0.62) + fs * 1.4, f"{n_t} treads × {fmt(tread)}", "start")
+    # the opening, over the floor
+    short = p.get("opening") and p["opening"] < p["opening_needed"] - 1e-9
+    label(X(edge + open_len / 2), Y(rise) - fs * 0.6,
+          f"Opening {fmt(open_len)}", "middle", c["warn"] if short else c["head"])
+    # headroom, to the left of its line
+    label(X(x0) - fs * 0.4, Y(y0 + min(hr, under - y0) * 0.55),
+          f"{fmt(hr)} headroom", "end", c["head"], size=0.85)
+    # each landing's height, over the stairs below it (never on the next flight)
     xl = 0.0
-    for i, f in enumerate(p["flights"][:-1]):
+    for f in p["flights"][:-1]:
         xl += f["run"]
         h = f["base"] + f["rise"]
-        label(X(xl + land / 2), Y(h) - fs * 0.5, f"Landing {fmt(h)}", "middle")
+        label(X(xl + land) - fs * 0.7, Y(h) - fs * 0.5, f"Landing {fmt(h)}",
+              "end", c["landing"], size=0.85)
         xl += land
-    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W:.0f} '
-           f'{H:.0f}" width="100%" role="img" aria-label="Stair elevation">']
-    svg += out
-    svg.append("</svg>")
-    if p["layout"] == "straight":
-        return "".join(svg)
-    return "".join(svg) + plan_view(p, fmt, c)
+    out.append(_mark(X(x_max), Y(0) + fs * 2.5, fs * 0.6))
+    return (_svg_open(x_min, -y_max, x_max - x_min, y_max - y_min, "Side view")
+            + "".join(out) + "</svg>")
+
+
+def _pieces(p):
+    """The stair laid out on the floor (plan inches, y down the page): each
+    flight as (rect, travel direction, base height, treads) and each landing
+    as (rect, height). Every layout starts at the bottom left going right."""
+    w, tread, land, riser = p["width"], p["tread"], p["landing_depth"], p["riser"]
+    fl = p["flights"]
+    flights, landings = [], []
+    lay = p["layout"] if len(fl) > 1 else "straight"
+    if lay == "straight":
+        x = 0.0
+        for i, f in enumerate(fl):
+            flights.append(((x, 0.0, f["run"], w), (1, 0), f))
+            x += f["run"]
+            if i < len(fl) - 1:
+                landings.append(((x, 0.0, land, w), f["base"] + f["rise"]))
+                x += land
+    elif lay == "L":
+        # flight 1 along the bottom to a corner landing, the rest go up the page
+        D = w + sum(f["run"] for f in fl[1:]) + max(0, len(fl) - 2) * land
+        r0 = fl[0]["run"]
+        flights.append(((0.0, D - w, r0, w), (1, 0), fl[0]))
+        landings.append(((r0, D - w, w, w), fl[0]["base"] + fl[0]["rise"]))
+        y = D - w
+        for i, f in enumerate(fl[1:], 1):
+            flights.append(((r0, y - f["run"], w, f["run"]), (0, -1), f))
+            y -= f["run"]
+            if i < len(fl) - 1:
+                landings.append(((r0, y - land, w, land), f["base"] + f["rise"]))
+                y -= land
+    else:
+        # U: flight 1 along the bottom to the landing at the right, flight 2
+        # back along the top (any more flights carry on to the left)
+        xl = max(fl[0]["run"], fl[1]["run"])
+        flights.append(((xl - fl[0]["run"], w, fl[0]["run"], w), (1, 0), fl[0]))
+        landings.append(((xl, 0.0, land, 2 * w), fl[0]["base"] + fl[0]["rise"]))
+        x = xl
+        for i, f in enumerate(fl[1:], 1):
+            flights.append(((x - f["run"], 0.0, f["run"], w), (-1, 0), f))
+            x -= f["run"]
+            if i < len(fl) - 1:
+                landings.append(((x - land, 0.0, land, w), f["base"] + f["rise"]))
+                x -= land
+    # each tread: (rect, number, top height)
+    treads, n = [], 0
+    for (x, y, a, b), (dx, dy), f in flights:
+        for k in range(f["treads"]):
+            n += 1
+            z = f["base"] + (k + 1) * riser
+            if dx == 1:
+                r = (x + k * tread, y, tread, b)
+            elif dx == -1:
+                r = (x + a - (k + 1) * tread, y, tread, b)
+            else:                                   # up the page
+                r = (x, y + b - (k + 1) * tread, a, tread)
+            treads.append((r, n, z, (dx, dy)))
+    xs = [r[0] for r, *_ in flights + landings] + \
+        [r[0] + r[2] for r, *_ in flights + landings]
+    ys = [r[1] for r, *_ in flights + landings] + \
+        [r[1] + r[3] for r, *_ in flights + landings]
+    return {"flights": flights, "landings": landings, "treads": treads,
+            "box": (min(xs), min(ys), max(xs), max(ys))}
+
+
+def _walk(pc, w):
+    """The UP arrow's path: down the middle of each flight, into the middle
+    of each landing, turning there toward the next flight."""
+    def ends(r, d):
+        x, y, a, b = r
+        if d[0] == 1:
+            return (x, y + b / 2), (x + a, y + b / 2)
+        if d[0] == -1:
+            return (x + a, y + b / 2), (x, y + b / 2)
+        return (x + a / 2, y + b), (x + a / 2, y)
+    pts = []
+    fl = pc["flights"]
+    for i, (r, d, f) in enumerate(fl):
+        s_, e = ends(r, d)
+        if i:
+            (lx, ly, la, lb), _ = pc["landings"][i - 1]
+            cx, cy = lx + la / 2, ly + lb / 2
+            px, py = pts[-1]
+            pd = fl[i - 1][1]
+            a_ = (cx, py) if pd[1] == 0 else (px, cy)
+            b_ = (a_[0], s_[1]) if d[1] == 0 else (s_[0], a_[1])
+            pts += [a_, b_]
+        pts += [s_, e]
+    out = [pts[0]]
+    for q in pts[1:]:
+        if abs(q[0] - out[-1][0]) > 1e-6 or abs(q[1] - out[-1][1]) > 1e-6:
+            out.append(q)
+    return out
 
 
 def plan_view(p, fmt=None, colors=None):
-    """A plan of an L or U stair: the flights' treads and the landing."""
+    """The plan: every tread numbered from the bottom, the UP arrow, each
+    landing with its size, and the stair's width and overall size."""
     fmt = fmt or _fi
-    c = {"step": "#2f9e44", "line": "#888", "text": "currentColor"}
+    c = dict(COLORS)
     c.update(colors or {})
-    w, tread, land = p["width"], p["tread"], p["landing_depth"]
-    f1, f2 = p["flights"][0], p["flights"][-1]
-    rects, lines = [], []
-    if p["layout"] == "L":
-        W_, H_ = f1["run"] + w, w + f2["run"]
-        # flight 1 runs left to right along the bottom, landing at the right,
-        # flight 2 runs up from the landing
-        rects.append((0, H_ - w, f1["run"], w))
-        rects.append((f1["run"], H_ - w, w, w))           # landing
-        rects.append((f1["run"], 0, w, f2["run"]))
-        for i in range(1, f1["treads"]):
-            lines.append((i * tread, H_ - w, i * tread, H_))
-        for i in range(1, f2["treads"]):
-            y = H_ - w - i * tread
-            lines.append((f1["run"], y, f1["run"] + w, y))
+    w = p["width"]
+    pc = _pieces(p)
+    x0, y0, x1, y1 = pc["box"]
+    L, Dp = x1 - x0, y1 - y0
+    fs = max(L, Dp, 72) / 26
+    sw = fs / 9
+    out = []
+    for (x, y, a, b), h in pc["landings"]:
+        out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{a:.1f}" height="{b:.1f}" '
+                   f'fill="{c["landing"]}" fill-opacity=".10" stroke="{c["step"]}" '
+                   f'stroke-width="{sw * 2:.1f}"/>')
+    for (x, y, a, b), d, f in pc["flights"]:
+        out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{a:.1f}" height="{b:.1f}" '
+                   f'fill="{c["fill"]}" fill-opacity=".06" stroke="{c["step"]}" '
+                   f'stroke-width="{sw * 2:.1f}"/>')
+    nfs = min(fs * 0.75, p["tread"] * 0.55)
+    for (x, y, a, b), n, z, (dx, dy) in pc["treads"]:
+        out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{a:.1f}" height="{b:.1f}" '
+                   f'fill="none" stroke="{c["line"]}" stroke-width="{sw:.1f}"/>')
+        # the number off the arrow's line, a quarter of the way across
+        if dy == 0:                                 # travelling across the page
+            tx, ty = x + a / 2, y + b * 0.27 + nfs * 0.35
+        else:
+            tx, ty = x + a * 0.27, y + b / 2 + nfs * 0.35
+        out.append(f'<text x="{tx:.1f}" y="{ty:.1f}" font-size="{nfs:.1f}" '
+                   f'font-weight="700" text-anchor="middle" fill="{c["text"]}" '
+                   f'fill-opacity=".7" font-family="system-ui,sans-serif">{n}</text>')
+    # the UP arrow
+    pts = _walk(pc, w)
+    out.append('<polyline points="' + " ".join(f"{a:.1f},{b:.1f}" for a, b in pts)
+               + f'" fill="none" stroke="{c["text"]}" stroke-width="{sw * 1.6:.1f}"/>')
+    (ax, ay), (bx, by) = pts[-2], pts[-1]
+    ln = max(1e-9, ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5)
+    ux, uy = (bx - ax) / ln, (by - ay) / ln
+    hl, hw = fs * 1.0, fs * 0.5
+    out.append(f'<polygon points="{bx:.1f},{by:.1f} {bx - ux * hl - uy * hw:.1f},'
+               f'{by - uy * hl + ux * hw:.1f} {bx - ux * hl + uy * hw:.1f},'
+               f'{by - uy * hl - ux * hw:.1f}" fill="{c["text"]}"/>')
+    sx, sy = pts[0]
+    out.append(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="{fs * 0.3:.1f}" fill="{c["text"]}"/>')
+    out.append(f'<text x="{sx - fs * 0.5:.1f}" y="{sy + fs * 0.35:.1f}" '
+               f'font-size="{fs:.1f}" font-weight="700" text-anchor="end" '
+               f'fill="{c["text"]}" font-family="system-ui,sans-serif">UP</text>')
+    # each landing's size, in it: in the biggest clear part of the landing,
+    # off the arrow
+    segs = list(zip(pts, pts[1:]))
+
+    def clear(bx0, by0, bx1, by1):
+        for (ax_, ay_), (bx_, by_) in segs:
+            if min(ax_, bx_) <= bx1 and max(ax_, bx_) >= bx0 and \
+                    min(ay_, by_) <= by1 and max(ay_, by_) >= by0:
+                return False
+        return True
+
+    for (x, y, a, b), h in pc["landings"]:
+        lines = ("Landing", f"{fmt(a)} × {fmt(b)}")
+        chars = max(len(t) for t in lines)
+        best = None
+        for fx, fy, fw, fh in ((0, 0, 1, 1), (0, 0, 1, .5), (0, .5, 1, .5),
+                               (0, 0, .5, 1), (.5, 0, .5, 1), (0, 0, .5, .5),
+                               (.5, 0, .5, .5), (0, .5, .5, .5), (.5, .5, .5, .5)):
+            rx, ry, rw, rh = x + fx * a, y + fy * b, fw * a, fh * b
+            lfs = min(fs * 0.8, rw * 0.9 / (0.58 * chars), rh * 0.9 / 2.6)
+            tw, th = 0.58 * chars * lfs, 2.4 * lfs
+            cx, cy = rx + rw / 2, ry + rh / 2
+            if clear(cx - tw / 2, cy - th / 2, cx + tw / 2, cy + th / 2) and \
+                    (best is None or lfs > best[0] * 1.01):
+                best = (lfs, cx, cy)
+        lfs, cx, cy = best or (min(fs * 0.6, a / 7), x + a / 2, y + b / 2)
+        for k, t in enumerate(lines):
+            out.append(f'<text x="{cx:.1f}" y="{cy + (k - 0.25) * lfs * 1.25:.1f}" '
+                       f'font-size="{lfs:.1f}" text-anchor="middle" '
+                       f'fill="{c["landing"]}" font-family="system-ui,sans-serif">{t}</text>')
+    # overall size: length under, depth on the right, the stair's width
+    def dim(xa, ya, xb, yb):
+        out.append(f'<line x1="{xa:.1f}" y1="{ya:.1f}" x2="{xb:.1f}" y2="{yb:.1f}" '
+                   f'stroke="{c["line"]}" stroke-width="{sw:.1f}"/>')
+        t = fs * 0.35
+        for xx, yy in ((xa, ya), (xb, yb)):
+            if ya == yb:
+                out.append(f'<line x1="{xx:.1f}" y1="{yy - t:.1f}" x2="{xx:.1f}" '
+                           f'y2="{yy + t:.1f}" stroke="{c["line"]}" stroke-width="{sw:.1f}"/>')
+            else:
+                out.append(f'<line x1="{xx - t:.1f}" y1="{yy:.1f}" x2="{xx + t:.1f}" '
+                           f'y2="{yy:.1f}" stroke="{c["line"]}" stroke-width="{sw:.1f}"/>')
+
+    def text(x_, y_, t, anchor="middle", size=1.0, bold=False):
+        out.append(f'<text x="{x_:.1f}" y="{y_:.1f}" font-size="{fs * size:.1f}" '
+                   f'text-anchor="{anchor}" fill="{c["text"]}" '
+                   f'font-family="system-ui,sans-serif"'
+                   f'{" font-weight=\"700\"" if bold else ""}>{t}</text>')
+
+    dim(x0, y1 + fs * 1.2, x1, y1 + fs * 1.2)
+    text((x0 + x1) / 2, y1 + fs * 2.7, f"{fmt(L)} long", bold=True)
+    dim(x1 + fs * 1.2, y0, x1 + fs * 1.2, y1)
+    text(x1 + fs * 1.9, (y0 + y1) / 2 + fs * 0.35, f"{fmt(Dp)}", "start", bold=True)
+    n = len(pc["treads"])
+    caption = (f"Plan: {n} tread{'s' if n != 1 else ''}, {p['risers']} risers, "
+               f"{fmt(w)} wide")
+    text(x0, y1 + fs * 4.4, caption, "start", size=0.85)
+    out.append(_mark(x1 + fs * 6, y1 + fs * 4.4, fs * 0.6))
+    mx_l, mx_r = fs * 3.2, fs * 6.5
+    top = fs * 1.8
+    return (_svg_open(x0 - mx_l, y0 - top, L + mx_l + mx_r, Dp + top + fs * 5.4,
+                      "Plan view") + "".join(out) + "</svg>")
+
+
+def iso_view(p, fmt=None, colors=None):
+    """A 3D view: solid steps and landings, the floor at the top, seen from
+    the front left so every riser faces you."""
+    fmt = fmt or _fi
+    c = dict(COLORS)
+    c.update(colors or {})
+    pc = _pieces(p)
+    riser, rise = p["riser"], p["rise"]
+    boxes = []                                      # (x, y, a, b, z_top, kind)
+    for (x, y, a, b), n, z, d in pc["treads"]:
+        boxes.append((x, y, a, b, 0.0, z, "step"))
+    for (x, y, a, b), h in pc["landings"]:
+        boxes.append((x, y, a, b, 0.0, h, "landing"))
+    # the floor at the top: past the end of the last flight
+    (x, y, a, b), (dx, dy), f = pc["flights"][-1]
+    deep = max(p["tread"] * 3, 36.0)
+    if dx == 1:
+        fr = (x + a, y, deep, b)
+    elif dx == -1:
+        fr = (x - deep, y, deep, b)
     else:
-        W_, H_ = max(f1["run"], f2["run"]) + land, 2 * w
-        rects.append((land, w, f1["run"], w))             # flight 1, bottom
-        rects.append((0, 0, land, 2 * w))                 # landing at the left
-        rects.append((land, 0, f2["run"], w))             # flight 2, top
-        for i in range(1, f1["treads"]):
-            x = land + f1["run"] - i * tread
-            lines.append((x, w, x, 2 * w))
-        for i in range(1, f2["treads"]):
-            x = land + i * tread
-            lines.append((x, 0, x, w))
-    m = max(W_, H_) * 0.1 + 12
-    s = max(W_ + 2 * m, H_ + 2 * m) / 400
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-m:.0f} {-m:.0f} '
-           f'{W_ + 2 * m:.0f} {H_ + 2 * m:.0f}" width="60%" role="img" '
-           f'aria-label="Stair plan">']
-    for x, y, a, b in rects:
-        out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{a:.1f}" '
-                   f'height="{b:.1f}" fill="none" stroke="{c["step"]}" '
-                   f'stroke-width="{2 * s:.1f}"/>')
-    for x1, y1, x2, y2 in lines:
-        out.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" '
-                   f'y2="{y2:.1f}" stroke="{c["line"]}" '
-                   f'stroke-width="{s:.1f}"/>')
-    fs = 26 * s
-    out.append(f'<text x="{W_ / 2:.1f}" y="{H_ + m * 0.7:.1f}" '
-               f'font-size="{fs:.1f}" text-anchor="middle" fill="{c["text"]}" '
-               f'font-family="system-ui,sans-serif">Plan: {fmt(p["length"])} × '
-               f'{fmt(p["depth"])}</text>')
-    out.append("</svg>")
-    return "".join(out)
+        fr = (x, y - deep, a, deep)
+    if not pc["flights"][-1][2]["treads"] and not pc["treads"]:
+        fr = (0.0, 0.0, deep, p["width"])
+    boxes.append((*fr, max(0.0, rise - p["floor_thick"]), rise, "floor"))
+    C, S = 0.866, 0.5
+
+    def P(x_, y_, z_):
+        # seen from the front left: x goes up to the right, y (down the
+        # plan page) comes toward you
+        return ((x_ + y_) * C, (y_ - x_) * S - z_)
+
+    # far to near: the larger y - x, the nearer
+    boxes.sort(key=lambda bx: (bx[1] + bx[3] / 2) - (bx[0] + bx[2] / 2))
+    shade = {"step": ("#5cbf6c", "#2f9e44", "#237a35"),
+             "landing": ("#74a7e6", "#1c7ed6", "#155fa0"),
+             "floor": ("#c8c8c8", "#a0a0a0", "#808080")}
+    out, xs, ys = [], [], []
+    for x_, y_, a, b, z0, z, kind in boxes:
+        top, front, side = shade[kind]
+        faces = (
+            ((x_, y_, z), (x_ + a, y_, z), (x_ + a, y_ + b, z), (x_, y_ + b, z), top),
+            ((x_, y_, z0), (x_, y_ + b, z0), (x_, y_ + b, z), (x_, y_, z), front),
+            ((x_, y_ + b, z0), (x_ + a, y_ + b, z0), (x_ + a, y_ + b, z), (x_, y_ + b, z), side),
+        )
+        for *q, col in faces:
+            pts = [P(*v) for v in q]
+            xs += [u for u, _ in pts]
+            ys += [v for _, v in pts]
+            out.append('<polygon points="' + " ".join(f"{u:.1f},{v:.1f}" for u, v in pts)
+                       + f'" fill="{col}" stroke="#ffffff" stroke-width="'
+                       f'{max(rise, 60) / 400:.2f}"/>')
+    W, H = max(xs) - min(xs), max(ys) - min(ys)
+    fs = max(W, H) / 26
+    m = fs * 1.5
+    n = len(pc["treads"])
+    out.append(f'<text x="{min(xs):.1f}" y="{max(ys) + fs * 2.2:.1f}" '
+               f'font-size="{fs * 0.85:.1f}" fill="{c["text"]}" '
+               f'font-family="system-ui,sans-serif">3D: {p["risers"]} risers, '
+               f'{n} treads, {fmt(p["width"])} wide, {fmt(rise)} rise</text>')
+    out.append(_mark(max(xs), max(ys) + fs * 3.6, fs * 0.6))
+    return (_svg_open(min(xs) - m, min(ys) - m, W + 2 * m, H + m + fs * 4.4,
+                      "3D view") + "".join(out) + "</svg>")

@@ -88,10 +88,16 @@ class StairsTab(_GeoTab):
         except ImportError:                  # the web's stand-in Qt
             return
         try:
+            from PySide6.QtWidgets import QComboBox
+            # Dec 31: Side, Plan or 3D, one at a time
+            self.view = QComboBox()
+            self.view.addItems(["Side view", "Plan view", "3D view"])
+            self.view.currentIndexChanged.connect(self.update)
             self.svg = QSvgWidget()
-            self.svg.setMinimumHeight(260)
-            self.v.insertWidget(1, self.svg)
-        except (TypeError, AttributeError):
+            self.svg.setMinimumHeight(320)
+            self.v.insertWidget(1, self.view)
+            self.v.insertWidget(2, self.svg)
+        except (TypeError, AttributeError, ImportError):
             self.svg = None
         self.update()
 
@@ -151,7 +157,20 @@ class StairsTab(_GeoTab):
                 ink = "#888888"
             d = self.diagram({"text": ink})
             if d:
-                svg.load(d.split("</svg>")[0].encode() + b"</svg>")
+                parts = [x for x in d.split("</svg>") if x.strip()]
+                view = getattr(self, "view", None)
+                i = view.currentIndex() if view is not None else 0
+                part = parts[min(max(i, 0), len(parts) - 1)]
+                svg.load(part.encode() + b"</svg>")
+                # keep the drawing's shape, not stretched to the widget
+                import re
+                m = re.search(r'viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"', part)
+                if m:
+                    try:
+                        from PySide6.QtCore import Qt
+                        svg.renderer().setAspectRatioMode(Qt.KeepAspectRatio)
+                    except (ImportError, AttributeError):
+                        pass
         return r
 
     def html(self, r):
