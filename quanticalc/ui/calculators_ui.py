@@ -445,7 +445,22 @@ class MasonryTab(_Base):
             "Grout to fill every cell, per sq ft of wall. Starting points "
             "from published wall tables; check your block maker's.")
         self.unit.currentIndexChanged.connect(self._unit_changed)
+        _add_drawing(self)
         self._unit_changed()
+
+    def diagram(self, colors=None):
+        """The wall in elevation, section, one course in plan, and 3D (Dec 31)."""
+        from ..engine import masonry_draw
+        r = self.result()
+        u = self.unit.currentText()
+        H = self.height.value()
+        L = self.length.value()
+        if self.area.value() and H:
+            L = self.area.value() / H
+        return masonry_draw.diagram(
+            u, calc.UNITS[u], L, H, self.wythes.value(), self.joint.value(),
+            self.grout_spacing.currentData() if calc.kind_of(u) == "cmu" else "none",
+            self.openings.value(), f"{r['units_with_waste']:,} units")
 
     def _unit_changed(self, *_):
         u = self.unit.currentText()
@@ -508,6 +523,7 @@ class MasonryTab(_Base):
             + (self._grout_text(r) + "<br>" if self._grout_text(r) else "")
             + "<span style='color:gray'>Mortar, sand and grout rates are "
             "starting points; use your supplier's.</span>")
+        _draw(self)
         return r
 
     def estimate_rows(self):
