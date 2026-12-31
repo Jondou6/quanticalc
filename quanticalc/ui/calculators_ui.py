@@ -118,6 +118,56 @@ def _esc(t):
     return html.escape(str(t), quote=False)
 
 
+def _add_drawing(tab):
+    """A calculator's drawing on the desktop (Dec 31): a view picker and the
+    picture under the answer. The web draws the same SVGs itself."""
+    tab.svg = tab.view = None
+    try:
+        from PySide6.QtSvgWidgets import QSvgWidget
+    except ImportError:                      # the web's stand-in Qt
+        return
+    try:
+        tab.view = QComboBox()
+        tab.svg = QSvgWidget()
+        tab.svg.setMinimumHeight(300)
+        tab.v.insertWidget(2, tab.view)
+        tab.v.insertWidget(3, tab.svg)
+        tab.view.currentIndexChanged.connect(lambda *_: _draw(tab))
+    except (TypeError, AttributeError):
+        tab.svg = tab.view = None
+
+
+def _draw(tab):
+    import re
+    svg, view = getattr(tab, "svg", None), getattr(tab, "view", None)
+    if svg is None or view is None:
+        return
+    try:
+        ink = svg.palette().windowText().color().name()
+    except AttributeError:
+        ink = "#888888"
+    try:
+        d = tab.diagram().replace("currentColor", ink)
+    except (ValueError, KeyError, ZeroDivisionError):
+        d = ""
+    parts = [x + "</svg>" for x in d.split("</svg>") if x.strip()]
+    names = []
+    for x in parts:
+        m = re.search(r'aria-label="([^"]+)"', x)
+        names.append(m.group(1) if m else "Drawing")
+    cur = view.currentText()
+    view.blockSignals(True)
+    if [view.itemText(i) for i in range(view.count())] != names:
+        view.clear()
+        view.addItems(names)
+        view.setCurrentIndex(names.index(cur) if cur in names else 0)
+    view.blockSignals(False)
+    view.setVisible(len(parts) > 1)
+    svg.setVisible(bool(parts))
+    if parts:
+        svg.load(parts[max(0, view.currentIndex())].encode())
+
+
 class _Base(QWidget):
     def __init__(self, doc):
         super().__init__()
@@ -206,7 +256,16 @@ class ConcreteTab(_Base):
         for w in (self.bags, self.site):
             w.currentIndexChanged.connect(self.update)
         self.shape.currentIndexChanged.connect(self._shape_changed)
+        _add_drawing(self)
         self._shape_changed()
+
+    def diagram(self, colors=None):
+        """Plan, side or section, and 3D of the shape (Dec 31)."""
+        from ..engine import concrete_draw
+        r = self.result()
+        return concrete_draw.diagram(
+            self.shape.currentData(), self.values(), self.qty.value(),
+            f"order {_c2(r['order_cy']):,.2f} CY")
 
     def _shape_changed(self, *_):
         while self.rows.rowCount():
@@ -249,6 +308,7 @@ class ConcreteTab(_Base):
             f"{r['cf']:,.1f} cu ft)<br>Order: <b>{_c2(r['order_cy']):,.2f} CY</b>"
             f" - {r['trucks']} truck(s) at {calc.TRUCK_CY:g} CY"
             + self._extra_html(r))
+        _draw(self)
         return r
 
     def work(self):
