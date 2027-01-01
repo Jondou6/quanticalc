@@ -32,8 +32,20 @@ def test_minutes_saved():
     assert "workflow_dispatch" in on
     assert CI["concurrency"]["cancel-in-progress"]
     for job in ("desktop", "windows-store", "snap", "android"):
-        assert JOBS[job]["if"] == "github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')"
+        assert JOBS[job]["if"] == "inputs.only != 'mac-catalyst' && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/'))"
     # Mac minutes are billed even here (#48): Mac jobs on tags and Run workflow
     for job in ("desktop-mac", "ios", "mac-catalyst"):
         assert "startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'" in JOBS[job]["if"]
     assert "MAC_CATALYST_READY" in JOBS["mac-catalyst"]["if"]
+
+
+def test_run_workflow_can_run_mac_catalyst_alone():
+    # Jan 1: "Run workflow" with only = mac-catalyst runs the tests and the
+    # Mac Catalyst job, and no other Mac job, so one run uses one Mac job.
+    on = CI.get("on", CI.get(True))
+    only = on["workflow_dispatch"]["inputs"]["only"]
+    assert only["options"] == ["all", "mac-catalyst"] and only["default"] == "all"
+    skipped = ("web", "desktop", "desktop-mac", "windows-store", "snap", "android", "ios")
+    for job in skipped:
+        assert JOBS[job]["if"].startswith("inputs.only != 'mac-catalyst'")
+    assert "inputs.only" not in JOBS["mac-catalyst"]["if"] and "if" not in JOBS["test"]
