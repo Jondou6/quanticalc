@@ -9,12 +9,24 @@ name: CI
 # public and the apps are for people who sign up, so the built apps are never
 # published here and are not kept as artifacts (README, "Releasing the apps").
 
+# Saving minutes (Jan 1): the app builds run on pull requests, v* tags and
+# "Run workflow", not again on the merge to main (they already ran on the
+# PR); a change to docs alone runs nothing; a newer push to a PR cancels the
+# older run. Mac minutes are billed even on this public repository (#48), so
+# the Mac desktop and iPhone jobs run on tags and Run workflow only, and Mac
+# Catalyst also waits for its signing (MAC_CATALYST_READY=true).
 on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE*"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE*"]
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -54,6 +66,7 @@ jobs:
           path: dist/web
 
   desktop:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     needs: test
     strategy:
       fail-fast: false
@@ -178,6 +191,7 @@ jobs:
     steps: *desktop_steps
 
   windows-store:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     # QuantiCalc for Windows (Dec 29, Jon: "Build a separate app for
     # windows"): the phone apps' touch screens in a small WebView2 shell
     # (apps/windows), as an MSIX bundle for the Microsoft Store and a zip to
@@ -293,6 +307,7 @@ jobs:
             out/QuantiCalc-Linux-snap-SHA256.txt
 
   snap:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     # QuantiCalc on the Snap Store (Dec 29): the Linux desktop app as a snap
     # (snap/snapcraft.yaml), installed and checked here before it goes on
     # the draft release. Upload: chief, in the Snap Store, or CI to the
@@ -347,6 +362,7 @@ jobs:
             out/QuantiCalc-Linux-snap-SHA256.txt
 
   android:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     needs: test
     runs-on: ubuntu-latest
     defaults:
@@ -526,7 +542,9 @@ jobs:
   mac-catalyst:
     # PAUSED (Jan 1): Mac minutes are billed even on this public repository and the
     # allowance is used up, so this Mac job runs on v* tags and Run workflow only.
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    # Also off until its signing is set up (repository variable
+    # MAC_CATALYST_READY=true): it only failed at export.
+    if: vars.MAC_CATALYST_READY == 'true' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
     # QuantiCalc on the Mac App Store (Dec 29): the iOS app built for Mac
     # Catalyst, the same touch-first screens in a sandboxed Mac app with the
     # iOS bundle ID (one App Store record, universal purchase). Unsigned

@@ -22,3 +22,18 @@ def test_release_waits_on_nothing_from_apple():
     assert all(m["os"] != "macos-latest" for m in JOBS["desktop"]["strategy"]["matrix"]["include"])
     assert JOBS["desktop-mac"]["steps"] == JOBS["desktop"]["steps"]
     assert set(JOBS["release-mac"]["needs"]) == {"release", "desktop-mac"}
+
+
+def test_minutes_saved():
+    # Jan 1: out of GitHub minutes. App builds don't run again on the merge
+    # to main, docs alone run nothing, and newer PR pushes cancel older runs.
+    on = CI.get("on", CI.get(True))
+    assert "**.md" in on["pull_request"]["paths-ignore"]
+    assert "workflow_dispatch" in on
+    assert CI["concurrency"]["cancel-in-progress"]
+    for job in ("desktop", "windows-store", "snap", "android"):
+        assert JOBS[job]["if"] == "github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')"
+    # Mac minutes are billed even here (#48): Mac jobs on tags and Run workflow
+    for job in ("desktop-mac", "ios", "mac-catalyst"):
+        assert "startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'" in JOBS[job]["if"]
+    assert "MAC_CATALYST_READY" in JOBS["mac-catalyst"]["if"]
