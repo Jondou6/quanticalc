@@ -9,11 +9,23 @@ name: CI
 # public and the apps are for people who sign up, so the built apps are never
 # published here and are not kept as artifacts (README, "Releasing the apps").
 
+# Saving minutes (Jan 1): the app builds run on pull requests, v* tags and
+# "Run workflow", not again on the merge to main (they already ran on the
+# PR); a change to docs alone runs nothing; a newer push to a PR cancels the
+# older run; the Mac desktop app builds on tags only; Mac Catalyst waits for
+# its signing (repository variable MAC_CATALYST_READY=true).
 on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE*"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE*"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -53,6 +65,7 @@ jobs:
           path: dist/web
 
   desktop:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     needs: test
     strategy:
       fail-fast: false
@@ -158,6 +171,7 @@ jobs:
           path: QuantiCalc-${{ matrix.name }}.*
 
   desktop-mac:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     # The Mac desktop app (Dec 30): the desktop job's steps on a Mac, as its
     # own job so a macOS runner shortage can't hold up the Windows, Linux,
     # Android, snap and web release. release-mac adds it to the draft.
@@ -174,6 +188,7 @@ jobs:
     steps: *desktop_steps
 
   windows-store:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     # QuantiCalc for Windows (Dec 29, Jon: "Build a separate app for
     # windows"): the phone apps' touch screens in a small WebView2 shell
     # (apps/windows), as an MSIX bundle for the Microsoft Store and a zip to
@@ -289,6 +304,7 @@ jobs:
             out/QuantiCalc-Linux-snap-SHA256.txt
 
   snap:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     # QuantiCalc on the Snap Store (Dec 29): the Linux desktop app as a snap
     # (snap/snapcraft.yaml), installed and checked here before it goes on
     # the draft release. Upload: chief, in the Snap Store, or CI to the
@@ -343,6 +359,7 @@ jobs:
             out/QuantiCalc-Linux-snap-SHA256.txt
 
   android:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     needs: test
     runs-on: ubuntu-latest
     defaults:
@@ -405,6 +422,7 @@ jobs:
           path: apps/mobile/out/*
 
   ios:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     needs: test
     # Jon's rule (Dec 30): Apple builds use Xcode 27 and the iOS 27 SDK,
     # never below. GitHub's "xcode-27" image is the only hosted one with it;
@@ -524,6 +542,8 @@ jobs:
     # Mac App Store" profile are set; then a tag uploads it to App Store
     # Connect, as the iOS job does.
     needs: test
+    # off until its signing is set up: it only failed at export (Jan 1)
+    if: vars.MAC_CATALYST_READY == 'true' && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/'))
     runs-on: xcode-27              # Xcode 27 (see the ios job)
     timeout-minutes: 40
     defaults:
