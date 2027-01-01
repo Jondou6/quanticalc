@@ -31,7 +31,9 @@ def test_minutes_saved():
     assert "**.md" in on["pull_request"]["paths-ignore"]
     assert "workflow_dispatch" in on
     assert CI["concurrency"]["cancel-in-progress"]
-    for job in ("desktop", "windows-store", "snap", "android", "ios"):
+    for job in ("desktop", "windows-store", "snap", "android"):
         assert JOBS[job]["if"] == "github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')"
-    assert "refs/tags/" in JOBS["desktop-mac"]["if"]
+    # Mac minutes are billed even here (#48): Mac jobs on tags and Run workflow
+    for job in ("desktop-mac", "ios", "mac-catalyst"):
+        assert "startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'" in JOBS[job]["if"]
     assert "MAC_CATALYST_READY" in JOBS["mac-catalyst"]["if"]
