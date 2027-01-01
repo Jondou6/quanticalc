@@ -14,6 +14,7 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
@@ -158,6 +159,9 @@ jobs:
           path: QuantiCalc-${{ matrix.name }}.*
 
   desktop-mac:
+    # PAUSED (Jan 1): Mac minutes are billed even on this public repository and the
+    # allowance is used up, so this Mac job runs on v* tags and Run workflow only.
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     # The Mac desktop app (Dec 30): the desktop job's steps on a Mac, as its
     # own job so a macOS runner shortage can't hold up the Windows, Linux,
     # Android, snap and web release. release-mac adds it to the draft.
@@ -405,6 +409,9 @@ jobs:
           path: apps/mobile/out/*
 
   ios:
+    # PAUSED (Jan 1): Mac minutes are billed even on this public repository and the
+    # allowance is used up, so this Mac job runs on v* tags and Run workflow only.
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     needs: test
     # Jon's rule (Dec 30): Apple builds use Xcode 27 and the iOS 27 SDK,
     # never below. GitHub's "xcode-27" image is the only hosted one with it;
@@ -517,6 +524,9 @@ jobs:
           if-no-files-found: ignore
 
   mac-catalyst:
+    # PAUSED (Jan 1): Mac minutes are billed even on this public repository and the
+    # allowance is used up, so this Mac job runs on v* tags and Run workflow only.
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     # QuantiCalc on the Mac App Store (Dec 29): the iOS app built for Mac
     # Catalyst, the same touch-first screens in a sandboxed Mac app with the
     # iOS bundle ID (one App Store record, universal purchase). Unsigned
