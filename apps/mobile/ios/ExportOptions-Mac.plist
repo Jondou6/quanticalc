@@ -17,7 +17,7 @@
 	<key>provisioningProfiles</key>
 	<dict>
 		<key>com.quantisheet.QuantiCalc</key>
-		<string>QuantiCalc Mac App Store</string>
+		<string>QuantiCalc Mac Catalyst App Store</string>
 	</dict>
 </dict>
 </plist>
