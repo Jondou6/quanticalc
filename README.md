@@ -52,11 +52,20 @@ python tools/build_web.py --app dist/app   # the phone apps' page; serve it with
 
 ## How it's worked out
 
-As of 0.6.5, these calculators show their steps ("Show your work") under the answer. The steps use the same numbers as the result.
+As of 0.6.11, these calculators show their steps ("Show your work") under the answer. The steps use the same numbers as the result.
 
 Concrete, Brick & Block, Roofing, Earthwork, Aggregate / Asphalt, Drywall, Paint, Tiles & Flooring, Framing & Lumber, Right Triangle, Rafter, Circles & Arcs, Fence, Deck, Pavers, Siding, Spacing, Lumber & Cut List, Stairs, Ramp (ADA), Egress, Retaining Wall, Rebar, Beam / Header, Column / Post, Footing Size, Metal Studs, Structural Steel, Electrical, Ductwork, Haul, Plaster & Stucco, Steel & Rebar Weight, Parking Lot.
 
 The Calculator keypad and the Unit Converter do not.
+
+## Drawings
+
+As of 0.6.11, some calculators also draw what you're building, with a switch to change views. On wide screens the drawing sits to the left of the inputs; on phones it's at the top. Print / PDF includes every view, and each view carries a faint "Made with QuantiCalc" mark.
+
+- Stairs: side, plan (numbered treads, UP arrow, landing sizes) and 3D, for straight, L and U stairs
+- Concrete: slab, footing, wall, column, pier and steps, each in plan, side or section, and 3D
+- Brick & Block: elevation with the running bond, section, a close-up plan of one course (CMU cells, with grouted ones filled) and 3D
+- Ramp (ADA) and Retaining Walls: one drawing each
 
 ## How QuantiSheet uses it
 
