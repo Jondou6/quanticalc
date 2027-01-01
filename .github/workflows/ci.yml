@@ -14,7 +14,8 @@ name: CI
 # PR); a change to docs alone runs nothing; a newer push to a PR cancels the
 # older run. Mac minutes are billed even on this public repository (#48), so
 # the Mac desktop and iPhone jobs run on tags and Run workflow only, and Mac
-# Catalyst also waits for its signing (MAC_CATALYST_READY=true).
+# Catalyst also waits for its signing (MAC_CATALYST_READY=true). Run workflow
+# with only = mac-catalyst runs the tests and Mac Catalyst alone (one Mac job).
 on:
   push:
     branches: [main]
@@ -23,6 +24,12 @@ on:
   pull_request:
     paths-ignore: ["**.md", "docs/**", "LICENSE*"]
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Which jobs to run. "mac-catalyst" runs only the tests and the Mac Catalyst job (one Mac job, to save billed minutes).'
+        type: choice
+        options: [all, mac-catalyst]
+        default: all
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -44,6 +51,7 @@ jobs:
       - run: pytest -q
 
   web:
+    if: inputs.only != 'mac-catalyst'
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -66,7 +74,7 @@ jobs:
           path: dist/web
 
   desktop:
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    if: inputs.only != 'mac-catalyst' && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/'))
     needs: test
     strategy:
       fail-fast: false
@@ -174,7 +182,7 @@ jobs:
   desktop-mac:
     # PAUSED (Jan 1): Mac minutes are billed even on this public repository and the
     # allowance is used up, so this Mac job runs on v* tags and Run workflow only.
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: inputs.only != 'mac-catalyst' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
     # The Mac desktop app (Dec 30): the desktop job's steps on a Mac, as its
     # own job so a macOS runner shortage can't hold up the Windows, Linux,
     # Android, snap and web release. release-mac adds it to the draft.
@@ -191,7 +199,7 @@ jobs:
     steps: *desktop_steps
 
   windows-store:
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    if: inputs.only != 'mac-catalyst' && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/'))
     # QuantiCalc for Windows (Dec 29, Jon: "Build a separate app for
     # windows"): the phone apps' touch screens in a small WebView2 shell
     # (apps/windows), as an MSIX bundle for the Microsoft Store and a zip to
@@ -307,7 +315,7 @@ jobs:
             out/QuantiCalc-Linux-snap-SHA256.txt
 
   snap:
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    if: inputs.only != 'mac-catalyst' && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/'))
     # QuantiCalc on the Snap Store (Dec 29): the Linux desktop app as a snap
     # (snap/snapcraft.yaml), installed and checked here before it goes on
     # the draft release. Upload: chief, in the Snap Store, or CI to the
@@ -362,7 +370,7 @@ jobs:
             out/QuantiCalc-Linux-snap-SHA256.txt
 
   android:
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    if: inputs.only != 'mac-catalyst' && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/'))
     needs: test
     runs-on: ubuntu-latest
     defaults:
@@ -427,7 +435,7 @@ jobs:
   ios:
     # PAUSED (Jan 1): Mac minutes are billed even on this public repository and the
     # allowance is used up, so this Mac job runs on v* tags and Run workflow only.
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: inputs.only != 'mac-catalyst' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
     needs: test
     # Jon's rule (Dec 30): Apple builds use Xcode 27 and the iOS 27 SDK,
     # never below. GitHub's "xcode-27" image is the only hosted one with it;
