@@ -337,7 +337,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.quantisheet.QuantiCalc;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "QuantiCalc App Store";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "QuantiCalc Mac App Store";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "QuantiCalc Mac Catalyst App Store";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Distribution";
 				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;

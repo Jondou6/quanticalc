@@ -557,7 +557,7 @@ jobs:
     # Catalyst, the same touch-first screens in a sandboxed Mac app with the
     # iOS bundle ID (one App Store record, universal purchase). Unsigned
     # until the Mac Installer Distribution certificate and the "QuantiCalc
-    # Mac App Store" profile are set; then a tag uploads it to App Store
+    # Mac Catalyst App Store" profile are set; then a tag uploads it to App Store
     # Connect, as the iOS job does.
     needs: test
     runs-on: xcode-27              # Xcode 27 (see the ios job)
